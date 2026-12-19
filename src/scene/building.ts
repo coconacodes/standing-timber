@@ -1,0 +1,142 @@
+import * as THREE from "three";
+import { layOut } from "../model/beams";
+import type { Building } from "../model/wood";
+
+// Scene units are feet. The lot is centred on the origin, the street runs along x at +z.
+export const DURATION = 7; // seconds from click to trees
+const STOREY = 10.5, LOG = 40; // storey height, usable log length of one tree
+
+const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+const phase = (t: number, from: number, to: number) => ease((t - from) / (to - from));
+
+// A small repeatable random source, so one building always grows the same forest.
+function random(seed: string) {
+  let h = 2166136261;
+  for (const c of seed) h = Math.imul(h ^ c.charCodeAt(0), 16777619);
+  return () => {
+    h = Math.imul(h ^ (h >>> 15), 2246822507) ^ Math.imul(h ^ (h >>> 13), 3266489909);
+    return ((h ^= h >>> 16) >>> 0) / 4294967296;
+  };
+}
+
+type Beam = { at: THREE.Vector3; size: THREE.Vector3; floor: number; tree: number; slot: number };
+
+export type Stage = {
+  group: THREE.Group; radius: number; // half the diagonal of everything the scene ever shows
+  show(t: number): void; // t in seconds, 0 to DURATION, in any order
+  dispose(): void;
+};
+
+export function buildStage(b: Building): Stage {
+  const f = layOut(b.area, b.front, b.floors);
+  const rnd = random(b.id);
+  const group = new THREE.Group();
+  const top = f.floors * STOREY;
+  const trees = Math.max(1, b.trees);
+
+  // Every beam, where it sits in the building.
+  const beams: Beam[] = [];
+  const push = (x: number, y: number, z: number, sx: number, sy: number, sz: number, floor: number) =>
+    beams.push({ at: new THREE.Vector3(x, y, z), size: new THREE.Vector3(sx, sy, sz), floor, tree: 0, slot: 0 });
+  const bay = f.width / (f.girders + 1);
+  const rowZ = (i: number) => -f.depth / 2 + (f.joistsPerRow > 1 ? (i / (f.joistsPerRow - 1)) * f.depth : 0);
+  for (let n = 0; n < f.floors; n++) {
+    const y = n * STOREY + 1;
+    for (let g = 1; g <= f.girders; g++) push(-f.width / 2 + g * bay, y - 0.9, 0, 0.67, 1, f.depth, n);
+    for (let i = 0; i < f.joistsPerRow; i++)
+      for (let k = 0; k <= f.girders; k++) push(-f.width / 2 + (k + 0.5) * bay, y, rowZ(i), bay - 0.3, 0.83, 0.3, n);
+  }
+  for (let i = 0; i < f.joistsPerRow; i++) push(0, top, rowZ(i), f.width, 0.67, 0.3, f.floors);
+
+  // Where each tree stands: a jittered grid over the lot, spilling past it when the lot is full.
+  const ground = Math.max(f.width * f.depth, trees * 95);
+  const gw = Math.sqrt(ground * Math.min(1, Math.max(0.35, f.width / f.depth))), gd = ground / gw;
+  const cols = Math.max(1, Math.round(Math.sqrt((trees * gw) / gd))), rows = Math.ceil(trees / cols);
+  const spots = Array.from({ length: trees }, (_, i) => new THREE.Vector3(
+    ((i % cols) + 0.5 + (rnd() - 0.5) * 0.6) / cols * gw - gw / 2, 0,
+    (Math.floor(i / cols) + 0.5 + (rnd() - 0.5) * 0.6) / rows * gd - gd / 2));
+  const tall = spots.map(() => 0.82 + rnd() * 0.36);
+  const perTree = Math.ceil(beams.length / trees);
+  beams.forEach((m, i) => { m.tree = i % trees; m.slot = Math.floor(i / trees); });
+
+  const box = new THREE.BoxGeometry(1, 1, 1);
+  const wood = new THREE.MeshStandardMaterial({ roughness: 0.85 });
+  const beamMesh = new THREE.InstancedMesh(box, wood, beams.length);
+  const tint = new THREE.Color();
+  beams.forEach((_, i) => beamMesh.setColorAt(i, tint.setHSL(0.075 + rnd() * 0.025, 0.52, 0.5 + rnd() * 0.16)));
+
+  const trunkGeo = new THREE.CylinderGeometry(0.45, 0.83, 1, 8).translate(0, 0.5, 0);
+  const bark = new THREE.MeshStandardMaterial({ color: "#7a5236", roughness: 1 });
+  const trunkMesh = new THREE.InstancedMesh(trunkGeo, bark, trees);
+  const cone = new THREE.ConeGeometry(1, 1, 9).translate(0, 0.5, 0);
+  const needles = new THREE.MeshStandardMaterial({ roughness: 1, flatShading: true });
+  const crownMesh = new THREE.InstancedMesh(cone, needles, trees * 3);
+  for (let i = 0; i < trees * 3; i++) crownMesh.setColorAt(i, tint.setHSL(0.39 + rnd() * 0.05, 0.4, 0.17 + rnd() * 0.12));
+
+  const brick = new THREE.MeshStandardMaterial({ color: "#8e4a3a", roughness: 0.95, transparent: true });
+  const walls = new THREE.Mesh(new THREE.BoxGeometry(f.width + 1.4, top + 3, f.depth + 1.4).translate(0, (top + 3) / 2, 0), brick);
+  const glass = new THREE.MeshStandardMaterial({ color: "#26333a", roughness: 0.3, transparent: true });
+  const bays = Math.max(2, Math.round(f.width / 8));
+  const panes = new THREE.InstancedMesh(box, glass, bays * f.floors * 2);
+  const edges = new THREE.LineSegments(new THREE.EdgesGeometry(walls.geometry), new THREE.LineBasicMaterial({ color: "#5d3429", transparent: true }));
+  for (const mesh of [beamMesh, trunkMesh, crownMesh, walls]) mesh.castShadow = mesh.receiveShadow = true;
+  for (const mesh of [beamMesh, trunkMesh, crownMesh]) mesh.frustumCulled = false; // instances move after the first frame
+  const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
+  let k = 0;
+  for (let n = 0; n < f.floors; n++) for (let i = 0; i < bays; i++) for (const side of [1, -1])
+    panes.setMatrixAt(k++, m4.compose(p.set(((i + 0.5) / bays - 0.5) * f.width, n * STOREY + 6, side * (f.depth / 2 + 0.75)), q.identity(), s.set(f.width / bays * 0.45, 5.4, 0.12)));
+  group.add(walls, panes, edges, beamMesh, trunkMesh, crownMesh);
+
+  const upright = new THREE.Quaternion(), flat = new THREE.Quaternion();
+  const turnX = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), Math.PI / 2);
+  const turnZ = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2);
+  const end = new THREE.Vector3(), endSize = new THREE.Vector3(), from = new THREE.Vector3();
+
+  function show(t: number) {
+    const wall = 1 - phase(t, 0.3, 1.5);
+    brick.opacity = 0.05 + 0.95 * wall; glass.opacity = wall;
+    walls.castShadow = wall > 0.5; brick.depthWrite = wall > 0.98; panes.visible = wall > 0.01;
+    edges.material.opacity = 1 - phase(t, 4.2, 5.2); walls.visible = edges.visible = t < 5.2;
+
+    beams.forEach((beam, i) => {
+      const start = 0.7 + (beam.floor / (f.floors + 1)) * 1.5;
+      const grow = phase(t, start, start + 0.55);
+      const lift = phase(t, 3.2 + (beam.tree / trees) * 0.7, 4.9 + (beam.tree / trees) * 0.7);
+      const spot = spots[beam.tree]!, piece = (LOG * tall[beam.tree]!) / perTree;
+      end.set(spot.x, (beam.slot + 0.5) * piece, spot.z);
+      from.copy(beam.at); from.y += Math.sin(lift * Math.PI) * 14;
+      const alongX = beam.size.x >= beam.size.z;
+      flat.identity(); upright.copy(alongX ? turnX : turnZ);
+      q.slerpQuaternions(flat, upright, lift);
+      endSize.copy(beam.size); if (alongX) endSize.set(piece, 1, 1); else endSize.set(1, 1, piece);
+      const gone = 1 - phase(t, 4.7 + (beam.tree / trees) * 0.7, 5.4 + (beam.tree / trees) * 0.7);
+      s.copy(beam.size).lerp(endSize, lift).multiplyScalar(Math.max(1e-4, grow * (0.2 + 0.8 * gone)));
+      if (gone <= 0) s.setScalar(1e-4);
+      beamMesh.setMatrixAt(i, m4.compose(p.lerpVectors(from, end, lift), q, s));
+    });
+    beamMesh.instanceMatrix.needsUpdate = true; beamMesh.visible = t < 6.2;
+
+    q.identity();
+    spots.forEach((spot, i) => {
+      const late = (i / trees) * 0.7, h = LOG * tall[i]! * 1.5;
+      const trunk = phase(t, 4.3 + late, 5.2 + late), crown = phase(t, 4.9 + late, 6.2 + late);
+      trunkMesh.setMatrixAt(i, m4.compose(spot, q, s.set(trunk || 1e-4, Math.max(1e-4, h * trunk), trunk || 1e-4)));
+      for (let c = 0; c < 3; c++) {
+        const wide = (5.6 - c * 1.35) * tall[i]! * crown, y = h * (0.42 + c * 0.19);
+        crownMesh.setMatrixAt(i * 3 + c, m4.compose(p.set(spot.x, y, spot.z), q, s.set(wide || 1e-4, Math.max(1e-4, h * 0.3 * crown), wide || 1e-4)));
+      }
+    });
+    trunkMesh.instanceMatrix.needsUpdate = crownMesh.instanceMatrix.needsUpdate = true;
+    trunkMesh.visible = t > 4.2; crownMesh.visible = t > 4.8;
+  }
+  show(0);
+
+  return {
+    group, radius: Math.hypot(Math.max(f.width, gw), Math.max(f.depth, gd), LOG * 1.8) / 2, show,
+    dispose() {
+      for (const g of [box, trunkGeo, cone, walls.geometry, edges.geometry]) g.dispose();
+      for (const m of [wood, bark, needles, brick, glass, edges.material]) m.dispose();
+      for (const i of [beamMesh, trunkMesh, crownMesh, panes]) i.dispose();
+    },
+  };
+}

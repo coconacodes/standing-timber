@@ -1,0 +1,26 @@
+{
+ "filings": [
+  {"job_filing_number": "S01503552-I1", "filing_date": "2026-12-17T00:00:00.000", "house_no": "119", "street_name": "LINDBERGH AVENUE", "borough": "Staten Island", "bin": "5058084", "bbl": "5042460043", "existing_stories": "1", "total_construction_floor_area": "852", "latitude": "40.5674", "longitude": "-74.11381"},
+  {"job_filing_number": "X01468304-I1", "filing_date": "2026-12-17T00:00:00.000", "house_no": "1264", "street_name": "RYAWA AVENUE", "borough": "Bronx", "bin": "2118153", "bbl": "2027800002", "existing_stories": "1", "total_construction_floor_area": "1863", "latitude": "40.804761", "longitude": "-73.885178"},
+  {"job_filing_number": "M01483495-I1", "filing_date": "2026-12-16T00:00:00.000", "house_no": "1361", "street_name": "1 AVENUE", "borough": "Manhattan", "bin": "1044905", "bbl": "1014480023", "existing_stories": "4", "total_construction_floor_area": "8152", "latitude": "40.768585", "longitude": "-73.95544"},
+  {"job_filing_number": "B01503460-I1", "filing_date": "2026-12-16T00:00:00.000", "house_no": "151", "street_name": "14 STREET", "borough": "Brooklyn", "bin": "3023381", "bbl": "3010330060", "existing_stories": "2", "total_construction_floor_area": "2700.52", "latitude": "40.66797", "longitude": "-73.99252"},
+  {"job_filing_number": "M01465057-I1", "filing_date": "2026-12-14T00:00:00.000", "house_no": "130", "street_name": "EAST   30 STREET", "borough": "Manhattan", "bin": "1018280", "bbl": "1008850073", "existing_stories": "3", "total_construction_floor_area": "3080", "latitude": "40.743972", "longitude": "-73.981797"},
+  {"job_filing_number": "Q01500660-I1", "filing_date": "2026-12-10T00:00:00.000", "house_no": "137", "street_name": "BEACH  144 STREET", "borough": "Queens", "bin": "4307012", "bbl": "4163180034", "existing_stories": "1", "total_construction_floor_area": "5192", "latitude": "40.569492", "longitude": "-73.859162"},
+  {"job_filing_number": "S01458458-I1", "filing_date": "2026-12-10T00:00:00.000", "house_no": "98", "street_name": "JOANNE COURT", "borough": "Staten Island", "bin": "5870688", "existing_stories": "1", "total_construction_floor_area": "524"},
+  {"job_filing_number": "B01476362-I1", "filing_date": "2026-12-02T00:00:00.000", "house_no": "124", "street_name": "BROADWAY", "borough": "Brooklyn", "bin": "3059512", "bbl": "3021310011", "existing_stories": "1", "total_construction_floor_area": "7500", "latitude": "40.710372", "longitude": "-73.964612"},
+  {"job_filing_number": "B01482630-I1", "filing_date": "2026-11-03T00:00:00.000", "house_no": "187REAR-A", "street_name": "GREENPOINT AVENUE", "borough": "Brooklyn", "bin": "3322593", "bbl": "3025590040", "existing_stories": "2", "total_construction_floor_area": "492.8", "latitude": "40.730412", "longitude": "-73.952048"},
+  {"job_filing_number": "M01474462-I1", "filing_date": "2026-11-03T00:00:00.000", "house_no": "110", "street_name": "EAST   23 STREET", "borough": "Manhattan", "bin": "1080807", "bbl": "1008780069", "existing_stories": "10", "total_construction_floor_area": "25948", "latitude": "40.739913", "longitude": "-73.985732"},
+  {"job_filing_number": "Q01472366-I1", "filing_date": "2026-10-12T00:00:00.000", "house_no": "137", "street_name": "BEACH  144 STREET", "borough": "Queens", "bin": "4307012", "bbl": "4163180034", "existing_stories": "1", "total_construction_floor_area": "5192", "latitude": "40.569492", "longitude": "-73.859162"}
+ ],
+ "property": [
+  {"bbl": "5042460043.00000000", "yearbuilt": "1955", "bldgclass": "A2", "numfloors": "1.0000000", "bldgarea": "852", "bldgfront": "28.0000000", "bldgdepth": "42.0000000"},
+  {"bbl": "2027800002.00000000", "yearbuilt": "0", "bldgclass": "U0", "bldgarea": "0", "bldgfront": "0.0000000", "bldgdepth": "0.0000000"},
+  {"bbl": "1014480023.00000000", "yearbuilt": "1910", "bldgclass": "C7", "numfloors": "4.0000000", "bldgarea": "8152", "bldgfront": "27.0000000", "bldgdepth": "75.0000000"},
+  {"bbl": "3010330060.00000000", "yearbuilt": "1899", "bldgclass": "A9", "numfloors": "2.0000000", "bldgarea": "1350", "bldgfront": "15.0000000", "bldgdepth": "15.0000000"},
+  {"bbl": "1008850073.00000000", "yearbuilt": "1901", "bldgclass": "B3", "numfloors": "3.0000000", "bldgarea": "3080", "bldgfront": "20.0000000", "bldgdepth": "40.0000000"},
+  {"bbl": "4163180034.00000000", "yearbuilt": "1910", "bldgclass": "A1", "numfloors": "2.5000000", "bldgarea": "5192", "bldgfront": "60.0000000", "bldgdepth": "40.0000000"},
+  {"bbl": "3021310011.00000000", "yearbuilt": "1915", "bldgclass": "E9", "numfloors": "1.0000000", "bldgarea": "7500", "bldgfront": "75.0000000", "bldgdepth": "100.0000000"},
+  {"bbl": "3025590040.00000000", "yearbuilt": "1899", "bldgclass": "A9", "numfloors": "2.0000000", "bldgarea": "1700", "bldgfront": "25.0000000", "bldgdepth": "34.0000000"},
+  {"bbl": "1008780069.00000000", "yearbuilt": "1900", "bldgclass": "O6", "numfloors": "10.0000000", "bldgarea": "32948", "bldgfront": "25.8000000", "bldgdepth": "94.0000000"}
+ ]
+}

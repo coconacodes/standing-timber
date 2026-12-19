@@ -1,0 +1,14 @@
+[
+  { "class": "A", "from": 1600, "to": 1900, "factor": 0.312 },
+  { "class": "A", "from": 1901, "to": 1938, "factor": 0.199 },
+  { "class": "B", "from": 1600, "to": 1874, "factor": 0.362 },
+  { "class": "B", "from": 1875, "to": 1895, "factor": 0.303 },
+  { "class": "B", "from": 1896, "to": 1916, "factor": 0.26 },
+  { "class": "CS", "from": 1600, "to": 1878, "factor": 0.381 },
+  { "class": "CS", "from": 1879, "to": 1900, "factor": 0.28 },
+  { "class": "CS", "from": 1901, "to": 1916, "factor": 0.211 },
+  { "class": "E", "from": 1600, "to": 1896, "factor": 0.57 },
+  { "class": "E", "from": 1897, "to": 1916, "factor": 0.22 },
+  { "class": "O", "from": 1600, "to": 1879, "factor": 0.22 },
+  { "class": "O", "from": 1880, "to": 1901, "factor": 0.123 }
+]
