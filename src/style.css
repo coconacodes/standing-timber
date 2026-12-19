@@ -1,0 +1,164 @@
+:root {
+  --fence: #1E4B39;
+  --fence-deep: #163A2C;
+  --stencil: #F3F5F0;
+  --sky: #DFE6E4;
+  --paper: #FBFCFA;
+  --ink: #17211D;
+  --heartwood: #8A5220; /* the wood numbers on paper, and nothing else */
+  font: 400 16px/1.45 "Public Sans", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  background: var(--sky);
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body, h1, h2, h3, p, ul { margin: 0; padding: 0; }
+button, input, textarea { font: inherit; color: inherit; border-radius: 0; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: 0.6; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 2px; }
+.panel :focus-visible { outline-color: var(--stencil); }
+.hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+body {
+  display: grid;
+  grid-template: "banner banner" auto "panel view" minmax(0, 1fr) / 360px minmax(0, 1fr);
+  height: 100vh;
+  height: 100dvh;
+}
+
+.banner {
+  grid-area: banner;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 20px;
+  padding: 10px 24px;
+  background: var(--ink); color: var(--stencil);
+  font-weight: 600;
+}
+.banner :focus-visible { outline-color: var(--stencil); }
+
+/* The fence */
+.panel {
+  grid-area: panel;
+  display: flex; flex-direction: column;
+  min-height: 0;
+  background: var(--fence); color: var(--stencil);
+  border-right: 8px solid var(--fence-deep);
+}
+header { padding: 24px 24px 20px; }
+h1 { font: 400 38px/1 "Saira Stencil One", sans-serif; white-space: nowrap; }
+header p { margin-top: 10px; }
+.find { padding: 16px 24px; border-block: 2px solid var(--fence-deep); }
+.find label { font-weight: 600; }
+.find > div:first-of-type { display: flex; margin-top: 6px; }
+.find input { flex: 1; min-width: 0; padding: 8px 10px; border: 0; background: var(--paper); color: var(--ink); }
+.find input::placeholder { color: #5C6963; opacity: 1; }
+.find button[type="submit"] { padding: 8px 16px; border: 0; background: var(--fence-deep); color: var(--stencil); font-weight: 600; }
+#answer:not(:empty) { margin-top: 10px; }
+.choice { display: block; width: 100%; margin-top: 6px; padding: 8px 10px; border: 1px solid var(--stencil); background: none; text-align: left; }
+.choice:hover { background: var(--fence-deep); }
+
+.filings { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.filings h2 { padding: 18px 24px 0; font-size: 18px; line-height: 1.3; font-weight: 600; }
+.filings > p { padding: 4px 24px 0; }
+.modes { display: flex; gap: 18px; padding: 10px 24px 0; border-bottom: 2px solid var(--fence-deep); }
+.modes button { padding: 4px 0 8px; border: 0; border-bottom: 3px solid transparent; background: none; }
+.modes button[aria-pressed="true"] { border-color: var(--stencil); font-weight: 600; }
+.list { flex: 1; overflow-y: auto; list-style: none; scrollbar-color: var(--stencil) var(--fence-deep); }
+.row {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 0 12px;
+  width: 100%; padding: 11px 24px;
+  border: 0; border-bottom: 1px solid var(--fence-deep);
+  background: none; text-align: left;
+}
+.row:hover, .row[aria-current] { background: var(--fence-deep); }
+.row:focus-visible { outline-offset: -3px; }
+.where, .count { font-weight: 600; }
+.count { text-align: right; }
+.when, .might { grid-column: 1 / -1; font-size: 14px; }
+footer { padding: 12px 24px; border-top: 2px solid var(--fence-deep); font-size: 14px; }
+footer a { color: inherit; }
+
+/* The drawing */
+.view { grid-area: view; position: relative; min-width: 0; min-height: 0; overflow: hidden; background: var(--sky); }
+.view canvas { display: block; position: absolute; inset: 0; outline: none; }
+.caption { position: absolute; top: 22px; left: 28px; right: 28px; pointer-events: none; }
+#counter { font-size: 34px; line-height: 1.15; font-weight: 600; text-wrap: balance; }
+#counter-note { margin-top: 4px; }
+.no-3d { position: absolute; left: 28px; top: 120px; max-width: 24em; }
+.tip { position: absolute; width: 236px; padding: 8px 10px; background: var(--ink); color: var(--stencil); font-size: 14px; pointer-events: none; }
+.player { position: absolute; left: 28px; bottom: 24px; width: min(340px, calc(100% - 56px)); padding: 10px 14px; background: var(--paper); }
+.steps { display: flex; justify-content: space-between; }
+.steps button { padding: 4px 2px; border: 0; border-bottom: 3px solid transparent; background: none; }
+.steps button[aria-pressed="true"] { border-color: var(--ink); font-weight: 600; }
+.steps button:hover { border-color: var(--ink); }
+#scrub { display: block; width: 100%; height: 24px; margin: 4px 0 0; accent-color: var(--fence); }
+
+/* The notice stapled to the fence */
+.sheet {
+  grid-area: view; place-self: end; z-index: 1;
+  position: relative;
+  width: 380px; max-height: calc(100% - 48px); margin: 24px;
+  overflow-y: auto;
+  padding: 26px 24px 20px;
+  background: var(--paper);
+}
+.sheet::before {
+  content: ""; position: absolute; top: 9px; left: 24px; right: 24px; height: 3px;
+  border: solid #7C8782; border-width: 0 22px;
+}
+.sheet h2 { font-size: 24px; line-height: 1.2; font-weight: 600; }
+.sheet h2:focus { outline: none; }
+.sheet p { margin-top: 8px; }
+.sheet .facts { margin-top: 4px; }
+.sheet .trees { margin-top: 14px; font-size: 30px; line-height: 1.15; }
+.trees strong { font-weight: 600; color: var(--heartwood); }
+.sheet .range { margin-top: 2px; font-weight: 600; color: var(--heartwood); }
+.sheet .clock { padding: 10px 0; border-block: 1px solid #C9D0CB; font-weight: 600; }
+.sheet label { display: block; margin-top: 12px; font-weight: 600; }
+.sheet textarea { display: block; width: 100%; margin-top: 4px; padding: 8px 10px; border: 1px solid #6B7771; background: #fff; resize: vertical; font-size: 14px; line-height: 1.45; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 10px; }
+.button { display: inline-block; padding: 8px 14px; border: 1px solid var(--fence); background: var(--fence); color: var(--stencil); font-weight: 600; text-decoration: none; }
+.button:hover { background: var(--fence-deep); }
+.banner .button { background: var(--stencil); color: var(--ink); }
+.link { padding: 0; border: 0; background: none; text-decoration: underline; }
+.source { font-size: 14px; }
+.source a { color: inherit; }
+
+dialog { width: min(780px, calc(100vw - 32px)); max-height: calc(100vh - 32px); padding: 28px; border: 0; background: var(--paper); color: var(--ink); }
+dialog::backdrop { background: rgb(23 33 29 / 0.6); }
+dialog h2 { font-size: 24px; font-weight: 600; }
+dialog h3 { margin-top: 18px; font-size: 18px; font-weight: 600; }
+dialog p, dialog ul { margin-top: 10px; max-width: 68ch; }
+dialog ul { padding-left: 20px; }
+dialog form { margin-top: 20px; }
+.scroll { overflow-x: auto; margin-top: 14px; }
+table { width: 100%; min-width: 600px; border-collapse: collapse; font-size: 15px; }
+th, td { padding: 8px 12px 8px 0; border-bottom: 1px solid #C9D0CB; text-align: left; vertical-align: top; font-weight: 400; }
+thead th { font-weight: 600; vertical-align: bottom; }
+
+@media (min-width: 900px) and (max-width: 1220px) {
+  .sheet { width: 340px; max-height: 56%; }
+}
+
+/* Stacked: name, drawing, notice, then the fence */
+@media (max-width: 899px) {
+  body { display: flex; flex-direction: column; height: auto; min-height: 100dvh; background: var(--fence); }
+  .banner { position: sticky; top: 0; z-index: 3; order: 0; padding: 10px 20px; }
+  .panel { display: contents; }
+  header { order: 1; padding: 14px 20px; background: var(--fence); color: var(--stencil); }
+  h1 { font-size: 32px; }
+  header p { margin-top: 4px; }
+  .view { order: 2; flex: none; height: 55vh; height: 55svh; }
+  .sheet { order: 3; place-self: auto; width: auto; max-height: none; margin: 0; padding-inline: 20px; }
+  .sheet::before { left: 20px; right: 20px; }
+  .find { order: 4; padding-inline: 20px; background: var(--fence); color: var(--stencil); border-top: 0; }
+  .filings { order: 5; flex: none; background: var(--fence); color: var(--stencil); }
+  .filings h2, .filings > p, .modes, .row, footer { padding-inline: 20px; }
+  .list { overflow: visible; }
+  .caption { top: 14px; left: 20px; right: 20px; }
+  #counter { font-size: 26px; }
+  .player { left: 12px; right: 12px; bottom: 12px; width: auto; padding: 4px 12px; }
+  .steps button { min-height: 44px; }
+  .no-3d { left: 20px; top: 90px; right: 20px; }
+}

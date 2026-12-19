@@ -9,6 +9,7 @@ export type Batch = {
   buildings: Building[]; // likely old-wood buildings only
   newest: string; // the latest filing date in the data, YYYY-MM-DD
   savedOn: string | null; // set only when this is the saved copy
+  permits: Map<string, string>; // filing number to the date its first permit was issued
 };
 export type SavedCopy = { savedOn: string; filings: Filing[]; property: Property[] };
 
@@ -58,7 +59,9 @@ function toBatch(filings: Filing[], property: Property[], savedOn: string | null
     const day = f.filing_date.slice(0, 10);
     return day > latest ? day : latest;
   }, "");
-  return { buildings: oldWood(filings, property), newest, savedOn };
+  const permits = new Map(filings.flatMap((f) =>
+    f.first_permit_date ? [[f.job_filing_number, f.first_permit_date.slice(0, 10)] as const] : []));
+  return { buildings: oldWood(filings, property), newest, savedOn, permits };
 }
 
 async function readCity(days: number, t: Tools): Promise<Batch> {

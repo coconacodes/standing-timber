@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Standing Timber: the forest inside a building before it falls</title>
+  <meta name="description" content="Finds the old timber likely inside New York buildings that are filed for demolition, while there is still time to save it.">
+  <meta name="theme-color" content="#1E4B39">
+  <!-- The browser itself blocks every host except the city's two. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://data.cityofnewyork.us https://geosearch.planninglabs.nyc; img-src 'self' data:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+</head>
+<body>
+  <div id="banner" class="banner" role="status" hidden>
+    <span id="banner-text"></span>
+    <button type="button" id="retry" class="button">Try again</button>
+  </div>
+
+  <div class="panel">
+    <header>
+      <h1>Standing Timber</h1>
+      <p>See the forest inside a building before it falls.</p>
+    </header>
+
+    <form id="find" class="find" role="search">
+      <label for="address">Find old timber near an address</label>
+      <div>
+        <input id="address" type="text" placeholder="130 East 30 Street" autocomplete="off" spellcheck="false">
+        <button type="submit">Find</button>
+      </div>
+      <div id="answer" role="status"></div>
+    </form>
+
+    <section class="filings" aria-labelledby="list-title">
+      <h2 id="list-title">Filed for demolition this week</h2>
+      <p id="list-note" role="status">Reading the city's filings…</p>
+      <div class="modes" role="group" aria-label="Which filings to show">
+        <button type="button" id="mode-week" aria-pressed="true" disabled>This week</button>
+        <button type="button" id="mode-month" aria-pressed="false" disabled>Past 30 days</button>
+        <button type="button" id="mode-year" aria-pressed="false" disabled>Whole city</button>
+      </div>
+      <ul id="list" class="list"></ul>
+      <footer>
+        <p>Estimated from public records. Nobody has been inside these buildings. This page contacts nobody and tracks nobody.</p>
+        <p id="links" hidden></p>
+      </footer>
+    </section>
+  </div>
+
+  <main class="view" id="view">
+    <div class="caption" aria-hidden="true">
+      <p id="counter"></p>
+      <p id="counter-note"></p>
+    </div>
+    <p id="no-3d" class="no-3d" hidden>This browser can't draw the 3D view. The numbers below are the same.</p>
+    <p id="tip" class="tip" aria-hidden="true" hidden></p>
+    <div id="player" class="player" role="group" aria-label="The drawing" hidden>
+      <div class="steps">
+        <button type="button" id="view-building">Building</button>
+        <button type="button" id="view-beams">Beams</button>
+        <button type="button" id="view-trees">Trees</button>
+        <button type="button" id="replay">Replay</button>
+      </div>
+      <input id="scrub" type="range" min="0" max="7" step="0.01" value="0" aria-label="Moment between building and trees">
+    </div>
+  </main>
+
+  <section id="sheet" class="sheet" aria-labelledby="sheet-title" hidden></section>
+
+  <dialog id="sure" aria-labelledby="sure-title">
+    <h2 id="sure-title">How sure is this?</h2>
+    <p><strong>Well enough to tell a big find from a small one, and not well enough to price the wood.</strong></p>
+    <div class="scroll" tabindex="0" role="region" aria-label="Buildings taken apart by hand">
+      <table>
+        <thead><tr><th scope="col">Taken apart by hand</th><th scope="col">Floor area</th><th scope="col">Board feet saved by the crew</th><th scope="col">Our number</th><th scope="col">Difference</th></tr></thead>
+        <tbody>
+          <tr><th scope="row">One building in St. Louis, 1904, mixed use</th><td>13,000 sq ft</td><td>28,500</td><td>32,916</td><td>15% above</td></tr>
+          <tr><th scope="row">One wooden building in Ithaca, New York, 1910, three apartments</th><td>4,520 sq ft</td><td>20,300 to 24,000</td><td>11,445</td><td>44% to 52% below</td></tr>
+          <tr><th scope="row">Average house in a Portland, Oregon programme</th><td>1,260 sq ft</td><td>3,400</td><td>3,009 to 4,717</td><td>12% below to 39% above</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p>None of these is in New York City. The Ithaca figures were turned from tonnes into board feet, so they depend on how heavy the wood was. The beams in the drawing are a typical layout, not a survey.</p>
+    <h3>How the number is made</h3>
+    <p>Floor area, times the wood per square foot that a 2026 report for New York City gives for that class and age of building. For 1361 First Avenue, 8,152 square feet × 0.211 is 1,720 cubic feet, or 20,640 board feet. At 350 board feet a tree, that is about 59 trees. Crews have saved between 0.7 and 2.1 times our number, so a crew might save 41 to 124 trees' worth.</p>
+    <h3>What this page cannot tell you</h3>
+    <ul>
+      <li>Whether the building comes down, and whether the owner agrees to anything.</li>
+      <li>Whether the beams are still there, and whether anyone can reach them.</li>
+      <li>The species, the grade and the condition of the wood, or the exact year built.</li>
+      <li>Whether saving the wood pays.</li>
+      <li>Whether it is safe to handle. Old buildings can hold asbestos and lead paint.</li>
+    </ul>
+    <form method="dialog"><button class="button">Close</button></form>
+  </dialog>
+
+  <p id="live" class="hidden" role="status"></p>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>
