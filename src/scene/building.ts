@@ -23,7 +23,9 @@ type Beam = { at: THREE.Vector3; size: THREE.Vector3; floor: number; tree: numbe
 
 export type Stage = {
   group: THREE.Group; radius: number; // half the diagonal of everything the scene ever shows
+  side: number; // feet from the middle to the side of the building or the forest, whichever is wider
   show(t: number): void; // t in seconds, 0 to DURATION, in any order
+  standing(t: number): number; // how many trees are up at the moment t
   dispose(): void;
 };
 
@@ -54,7 +56,8 @@ export function buildStage(b: Building): Stage {
   const cols = Math.max(1, Math.round(Math.sqrt((trees * gw) / gd))), rows = Math.ceil(trees / cols);
   const spots = Array.from({ length: trees }, (_, i) => new THREE.Vector3(
     ((i % cols) + 0.5 + (rnd() - 0.5) * 0.6) / cols * gw - gw / 2, 0,
-    (Math.floor(i / cols) + 0.5 + (rnd() - 0.5) * 0.6) / rows * gd - gd / 2));
+    (Math.floor(i / cols) + 0.5 + (rnd() - 0.5) * 0.6) / rows * gd - gd / 2))
+    .sort((a, b) => b.z - a.z); // the front of the lot grows first
   const tall = spots.map(() => 0.82 + rnd() * 0.36);
   const perTree = Math.ceil(beams.length / trees);
   beams.forEach((m, i) => { m.tree = i % trees; m.slot = Math.floor(i / trees); });
@@ -73,9 +76,11 @@ export function buildStage(b: Building): Stage {
   const crownMesh = new THREE.InstancedMesh(cone, needles, trees * 3);
   for (let i = 0; i < trees * 3; i++) crownMesh.setColorAt(i, tint.setHSL(0.39 + rnd() * 0.05, 0.4, 0.17 + rnd() * 0.12));
 
-  const brick = new THREE.MeshStandardMaterial({ color: "#8e4a3a", roughness: 0.95, transparent: true });
+  // The walls turn to frosted glass, then vanish from the bottom up behind this plane.
+  const cut = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+  const brick = new THREE.MeshStandardMaterial({ color: "#8e4a3a", roughness: 0.95, transparent: true, clippingPlanes: [cut], clipShadows: true });
   const walls = new THREE.Mesh(new THREE.BoxGeometry(f.width + 1.4, top + 3, f.depth + 1.4).translate(0, (top + 3) / 2, 0), brick);
-  const glass = new THREE.MeshStandardMaterial({ color: "#26333a", roughness: 0.3, transparent: true });
+  const glass = new THREE.MeshStandardMaterial({ color: "#26333a", roughness: 0.3, transparent: true, clippingPlanes: [cut] });
   const bays = Math.max(2, Math.round(f.width / 8));
   const panes = new THREE.InstancedMesh(box, glass, bays * f.floors * 2);
   const edges = new THREE.LineSegments(new THREE.EdgesGeometry(walls.geometry), new THREE.LineBasicMaterial({ color: "#5d3429", transparent: true }));
@@ -93,15 +98,19 @@ export function buildStage(b: Building): Stage {
   const end = new THREE.Vector3(), endSize = new THREE.Vector3(), from = new THREE.Vector3();
 
   function show(t: number) {
-    const wall = 1 - phase(t, 0.3, 1.5);
-    brick.opacity = 0.05 + 0.95 * wall; glass.opacity = wall;
-    walls.castShadow = wall > 0.5; brick.depthWrite = wall > 0.98; panes.visible = wall > 0.01;
-    edges.material.opacity = 1 - phase(t, 4.2, 5.2); walls.visible = edges.visible = t < 5.2;
+    const frost = phase(t, 0.3, 1.1), gone = phase(t, 1, 2.5), ghost = 0.13 * (1 - phase(t, 5.6, 6.4));
+    const solid = t < 2.5; // after that the walls are only a faint shell, so the beams still read as a building
+    cut.constant = solid ? -gone * (top + 4) : 1;
+    brick.opacity = solid ? 1 - 0.55 * frost : ghost * phase(t, 2.5, 3.1);
+    glass.opacity = 1 - 0.7 * frost;
+    walls.castShadow = frost < 0.5; brick.depthWrite = frost < 0.02; panes.visible = solid;
+    edges.material.opacity = 1 - phase(t, 5.6, 6.4); walls.visible = edges.visible = t < 6.4;
 
     beams.forEach((beam, i) => {
       const start = 0.7 + (beam.floor / (f.floors + 1)) * 1.5;
       const grow = phase(t, start, start + 0.55);
-      const lift = phase(t, 3.2 + (beam.tree / trees) * 0.7, 4.9 + (beam.tree / trees) * 0.7);
+      const wave = beam.tree / trees, up = 3.1 + (beam.floor / (f.floors + 1)) * 0.3 + wave; // lowest floors first
+      const lift = phase(t, up, up + 1.5);
       const spot = spots[beam.tree]!, piece = (LOG * tall[beam.tree]!) / perTree;
       end.set(spot.x, (beam.slot + 0.5) * piece, spot.z);
       from.copy(beam.at); from.y += Math.sin(lift * Math.PI) * 14;
@@ -109,17 +118,17 @@ export function buildStage(b: Building): Stage {
       flat.identity(); upright.copy(alongX ? turnX : turnZ);
       q.slerpQuaternions(flat, upright, lift);
       endSize.copy(beam.size); if (alongX) endSize.set(piece, 1, 1); else endSize.set(1, 1, piece);
-      const gone = 1 - phase(t, 4.7 + (beam.tree / trees) * 0.7, 5.4 + (beam.tree / trees) * 0.7);
-      s.copy(beam.size).lerp(endSize, lift).multiplyScalar(Math.max(1e-4, grow * (0.2 + 0.8 * gone)));
-      if (gone <= 0) s.setScalar(1e-4);
+      const left = 1 - phase(t, 4.75 + wave, 5.2 + wave);
+      s.copy(beam.size).lerp(endSize, lift).multiplyScalar(Math.max(1e-4, grow * (0.2 + 0.8 * left)));
+      if (left <= 0) s.setScalar(1e-4);
       beamMesh.setMatrixAt(i, m4.compose(p.lerpVectors(from, end, lift), q, s));
     });
-    beamMesh.instanceMatrix.needsUpdate = true; beamMesh.visible = t < 6.2;
+    beamMesh.instanceMatrix.needsUpdate = true; beamMesh.visible = t < 6.25;
 
     q.identity();
     spots.forEach((spot, i) => {
-      const late = (i / trees) * 0.7, h = LOG * tall[i]! * 1.5;
-      const trunk = phase(t, 4.3 + late, 5.2 + late), crown = phase(t, 4.9 + late, 6.2 + late);
+      const late = i / trees, h = LOG * tall[i]! * 1.5;
+      const trunk = phase(t, 4.2 + late, 5 + late), crown = phase(t, 4.6 + late, 5.9 + late);
       trunkMesh.setMatrixAt(i, m4.compose(spot, q, s.set(trunk || 1e-4, Math.max(1e-4, h * trunk), trunk || 1e-4)));
       for (let c = 0; c < 3; c++) {
         const wide = (5.6 - c * 1.35) * tall[i]! * crown, y = h * (0.42 + c * 0.19);
@@ -127,12 +136,13 @@ export function buildStage(b: Building): Stage {
       }
     });
     trunkMesh.instanceMatrix.needsUpdate = crownMesh.instanceMatrix.needsUpdate = true;
-    trunkMesh.visible = t > 4.2; crownMesh.visible = t > 4.8;
+    trunkMesh.visible = t > 4.2; crownMesh.visible = t > 4.6;
   }
   show(0);
 
   return {
-    group, radius: Math.hypot(Math.max(f.width, gw), Math.max(f.depth, gd), LOG * 1.8) / 2, show,
+    group, radius: Math.hypot(Math.max(f.width, gw), Math.max(f.depth, gd), LOG * 1.8) / 2, side: Math.max(f.width, gw) / 2, show,
+    standing: (t) => spots.filter((_, i) => t >= 5 + i / trees).length,
     dispose() {
       for (const g of [box, trunkGeo, cone, walls.geometry, edges.geometry]) g.dispose();
       for (const m of [wood, bark, needles, brick, glass, edges.material]) m.dispose();

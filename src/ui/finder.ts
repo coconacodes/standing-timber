@@ -45,12 +45,19 @@ export type Pool = { buildings: Building[]; note: string };
 
 export function createFinder(
   form: HTMLFormElement, input: HTMLInputElement, answer: HTMLElement,
-  pool: () => Promise<Pool>, waiting: () => boolean, open: (b: Building) => void,
+  on: { pool(): Promise<Pool>; waiting(): boolean; open(b: Building): void; some(): Building[] },
 ) {
+  const { pool, waiting, open } = on;
   const say = (text: string, ...buttons: HTMLElement[]) =>
     answer.replaceChildren(h("p", {}, text), ...buttons);
   const button = (label: string, act: () => void) =>
     h("button", { type: "button", class: "choice", click: act }, label);
+  // The field rests and shows a moving line while the search runs.
+  const busy = (yes: boolean) => {
+    form.classList.toggle("busy", yes);
+    input.disabled = yes;
+    if (!yes && document.activeElement === document.body) input.focus();
+  };
 
   let latest = 0;
   async function near(match: Match, id: number) {
@@ -72,8 +79,14 @@ export function createFinder(
     open(b);
   }
 
-  form.addEventListener("submit", async (e) => {
+  form.addEventListener("submit", (e) => {
     e.preventDefault();
+    if (input.disabled) return;
+    busy(true);
+    void search().finally(() => busy(false));
+  });
+
+  async function search() {
     const text = input.value.trim(), id = ++latest;
     if (!text) return say("Type a house number and street.");
     say("Looking up the address…");
@@ -92,7 +105,10 @@ export function createFinder(
     const decision = decide(reply);
     if ("open" in decision) return near(decision.open, id);
     if (!decision.ask.length) {
-      return say("We couldn't find that address in New York City. Check the house number and street, or pick a building from the list.");
+      say("We couldn't find that address in New York City. Check the house number and street, or pick a building from the list.",
+        ...on.some().map((b) => button(`${b.address}, ${b.borough}`, () => open(b))));
+      answer.firstElementChild!.classList.add("notice");
+      return;
     }
     say("We couldn't find that exact address. Did you mean one of these?",
       ...decision.ask.map((m) => button(name(m), () => {
@@ -100,5 +116,5 @@ export function createFinder(
         input.value = name(m);
         void near(m, next);
       })));
-  });
+  }
 }

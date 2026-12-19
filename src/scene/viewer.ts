@@ -6,14 +6,25 @@ import { buildStage, DURATION, type Stage } from "./building";
 import { buildCity, type City } from "./city";
 
 const FOV = 35, DRIFT = 0.045; // degrees, radians a second
-const SKY = "#DFE6E4";
+const SKY = "#DFE6E4", KEPT = 5; // buildings kept ready, so going back to one is instant
 
+const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
+// Where the camera stands at the moment t: it turns towards the front, then rises and pulls back.
+const pose = (t: number) => ({
+  angle: 0.72 - 0.25 * ease(t / 1.4) + DRIFT * t,
+  rise: 0.16 + 0.3 * ease((t - 2.6) / 3), // radians above the horizon
+  back: 0.8 + 0.2 * ease((t - 2.6) / 3.6), // share of the full distance
+});
+
+export type Clear = { top: number; right: number; bottom: number }; // pixels kept free of the drawing
 export type Viewer = {
   open(b: Building, t: number): void; // build it and show the moment t
   play(): void; // from 0 to the trees
   show(t: number): void; // stop, and show the moment t
   openCity(buildings: Building[]): void;
-  inset(right: number): void; // pixels covered by the call sheet on the right
+  inset(clear: Clear): void;
+  picture(width: number, height: number, label: [string, string]): Promise<Blob | null>;
+  readonly now: { t: number; visibleTrees: number };
 };
 export type Events = {
   time(t: number): void;
@@ -34,6 +45,7 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
   canvas.tabIndex = -1;
   host.prepend(canvas);
   renderer.setPixelRatio(Math.min(2, devicePixelRatio));
+  renderer.localClippingEnabled = true;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.autoUpdate = false; // the light is still, so shadows change only with the beams
   renderer.shadowMap.needsUpdate = true;
@@ -41,7 +53,6 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
   const camera = new THREE.PerspectiveCamera(FOV, 1, 1, 1000);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
-  canvas.style.touchAction = "pan-y"; // a thumb can still scroll the page past the drawing
 
   const street = new THREE.Scene();
   street.background = new THREE.Color(SKY);
@@ -64,9 +75,11 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
   street.add(new THREE.HemisphereLight("#F4F8F6", "#8A9088", 1.6), sun, sun.target, ground, pavement, road, figure());
 
   let stage: Stage | null = null, city: City | null = null;
-  let scene: THREE.Scene = street, radius = 80, covered = 0;
-  let t = 0, playing = false, drifting = false, last = 0, frame = 0;
+  let scene: THREE.Scene = street, radius = 60, solid = 40;
+  let clear: Clear = { top: 0, right: 0, bottom: 0 };
+  let t = 0, playing = false, held = false, heldUntil = 0, last = 0, frame = 0;
   const aim = new THREE.Vector3(0, 28, 0);
+  const kept = new Map<string, Stage>(); // oldest first
 
   const draw = () => renderer.render(scene, camera);
   // One draw on the next frame, however many things asked for it.
@@ -77,16 +90,26 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
     if (playing) {
       const step = Math.min(0.5, Math.max(0, (now - last) / 1000));
       last = now;
-      t = Math.min(DURATION, t + step);
-      if (drifting) {
-        camera.position.sub(aim).applyAxisAngle(THREE.Object3D.DEFAULT_UP, step * DRIFT).add(aim);
-        camera.lookAt(aim);
-      }
+      moveTo(Math.min(DURATION, t + step));
       if (t >= DURATION) playing = false;
       moment();
     }
     draw();
     if (playing) request();
+  }
+  // Moves time, and the camera with it. The camera moves by the difference, so a drag is never undone.
+  // A drag holds it still, and for two seconds after.
+  const ball = new THREE.Spherical();
+  function moveTo(next: number) {
+    const a = pose(t), b = pose(next);
+    t = next;
+    if (held || performance.now() < heldUntil) return;
+    ball.setFromVector3(camera.position.sub(aim));
+    ball.theta += b.angle - a.angle;
+    ball.phi = Math.min(controls.maxPolarAngle, Math.max(0.1, ball.phi - (b.rise - a.rise)));
+    ball.radius *= b.back / a.back;
+    camera.position.setFromSpherical(ball).add(aim);
+    camera.lookAt(aim);
   }
   function moment() {
     stage?.show(t);
@@ -98,21 +121,21 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h);
-    const right = city ? 0 : covered, aspect = (w - right) / h;
+    const { top, right, bottom } = city ? { top: 0, right: 0, bottom: 0 } : clear;
     camera.aspect = w / h;
-    if (right) camera.setViewOffset(w, h, right / 2, 0, w, h); else camera.clearViewOffset();
-    const distance = city
-      ? city.radius / Math.sin(THREE.MathUtils.degToRad(FOV / 2)) / Math.min(1, aspect)
-      : (radius / Math.sin(THREE.MathUtils.degToRad(FOV / 2))) * 0.82 / Math.min(1, aspect);
+    camera.setViewOffset(w, h, right / 2, (bottom - top) / 2, w, h);
+    const half = Math.sin(THREE.MathUtils.degToRad(FOV / 2));
+    const distance = (city ? city.radius / half : (radius / half) * 0.82) * h / Math.min(h - top - bottom, w - right);
     aim.set(0, city ? 0 : 28, 0);
     controls.target.copy(aim);
-    if (reset) {
-      const angle = city ? 0 : 0.72, high = city ? 1.5 : 0.3;
-      camera.position.set(Math.sin(angle), high, Math.cos(angle));
-      if (city) camera.position.setLength(distance);
-      else camera.position.multiplyScalar(distance); // 0.3 of the distance above the ground
+    if (city) {
+      if (reset) camera.position.set(0, 1.5, 1);
+      camera.position.setLength(distance);
     } else {
-      camera.position.sub(aim).setLength(distance * (city ? 1 : Math.hypot(1, 0.3))).add(aim);
+      const { angle, rise, back } = pose(t);
+      if (reset) ball.set(1, Math.PI / 2 - rise, angle); else ball.setFromVector3(camera.position.sub(aim));
+      ball.radius = distance * back;
+      camera.position.setFromSpherical(ball).add(aim);
     }
     camera.near = distance / 50;
     camera.far = distance * 8;
@@ -120,14 +143,15 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
     fog.near = distance * 1.5;
     fog.far = distance * 4;
     ground.scale.setScalar(distance * 6);
-    controls.minDistance = distance * 0.35;
+    controls.minDistance = city ? distance * 0.2 : Math.min(distance * 0.8, solid); // never inside the building
     controls.maxDistance = distance * 1.6;
     controls.maxPolarAngle = Math.PI / 2 - 0.03; // never below the ground
     controls.update();
     request();
   }
 
-  controls.addEventListener("start", () => { drifting = false; });
+  controls.addEventListener("start", () => { held = true; });
+  controls.addEventListener("end", () => { held = false; heldUntil = performance.now() + 2000; });
   controls.addEventListener("change", request);
   canvas.addEventListener("webglcontextrestored", () => { renderer.shadowMap.needsUpdate = true; request(); });
   new ResizeObserver(() => fit(false)).observe(host);
@@ -157,20 +181,36 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
     on.hover(null, 0, 0);
   }
 
+  // The street in front of the lot, with the front wall at z = front and the figure clear of the trees.
+  function lay(side: number, front: number) {
+    pavement.scale.set(radius * 14, 0.5, 13);
+    pavement.position.set(0, -0.1, front + 6.5);
+    road.scale.set(radius * 14, 0.2, 34);
+    road.position.set(0, -0.05, front + 30);
+    street.getObjectByName("figure")!.position.set(side + 8, 0.15, front + 7);
+  }
+  lay(12, 25); // an empty lot until the city answers
+  fit(true);
+
   return {
     open(b, at) {
       leaveCity();
-      if (stage) { street.remove(stage.group); stage.dispose(); }
-      stage = buildStage(b);
+      if (stage) street.remove(stage.group);
+      const id = `${b.id} ${b.area}`;
+      stage = kept.get(id) ?? buildStage(b);
+      kept.delete(id);
+      kept.set(id, stage);
+      for (const [old, unused] of kept) {
+        if (kept.size <= KEPT) break;
+        unused.dispose();
+        kept.delete(old);
+      }
       radius = stage.radius;
       street.add(stage.group);
 
       const f = layOut(b.area, b.front, b.floors), front = f.depth / 2 + 0.7;
-      pavement.scale.set(radius * 14, 0.5, 13);
-      pavement.position.set(0, -0.1, front + 6.5);
-      road.scale.set(radius * 14, 0.2, 34);
-      road.position.set(0, -0.05, front + 30);
-      street.getObjectByName("figure")!.position.set(f.width / 2 + 5, 0.15, front + 8);
+      solid = Math.hypot(f.width, f.depth, f.floors * 10.5) / 2 + 30;
+      lay(stage.side, front);
 
       const s = sun.shadow.camera;
       s.left = s.bottom = -radius * 1.1;
@@ -180,7 +220,8 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
       sun.position.set(70, 130, 90).setLength(170 + radius);
       s.updateProjectionMatrix();
 
-      playing = false;
+      playing = held = false;
+      heldUntil = 0;
       t = at;
       fit(true);
       moment();
@@ -188,8 +229,11 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
     },
     play() {
       if (!stage || city) return;
+      held = false;
+      heldUntil = 0;
       t = 0;
-      playing = drifting = true;
+      fit(true);
+      playing = true;
       last = performance.now();
       moment();
       request();
@@ -197,7 +241,8 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
     show(at) {
       if (!stage || city) return;
       playing = false;
-      t = at;
+      heldUntil = 0;
+      moveTo(at);
       moment();
       request();
     },
@@ -208,10 +253,40 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
       scene = city.scene;
       fit(true);
     },
-    inset(right) {
-      if (right === covered) return;
-      covered = right;
+    inset(next) {
+      clear = next;
       fit(false);
+    },
+    async picture(width, height, label) {
+      // Drawn once at the size asked for, then put back, all before the screen refreshes.
+      const before = renderer.getPixelRatio();
+      renderer.setPixelRatio(1);
+      renderer.setSize(width, height, false);
+      camera.clearViewOffset();
+      camera.aspect = width / height;
+      camera.updateProjectionMatrix();
+      draw();
+      const page = document.createElement("canvas");
+      page.width = width;
+      page.height = height;
+      const pen = page.getContext("2d")!;
+      pen.drawImage(canvas, 0, 0);
+      renderer.setPixelRatio(before);
+      fit(false);
+      draw();
+
+      pen.fillStyle = "#17211D";
+      pen.font = '600 40px "Public Sans", sans-serif';
+      pen.fillText(label[0], 48, 80);
+      pen.font = '400 22px "Public Sans", sans-serif';
+      pen.fillText(label[1], 48, 116);
+      pen.fillStyle = "#1E4B39";
+      pen.font = '400 30px "Saira Stencil One", sans-serif';
+      pen.fillText("Standing Timber", 48, height - 44);
+      return new Promise((done) => page.toBlob(done, "image/png"));
+    },
+    get now() {
+      return { t, visibleTrees: stage && !city ? stage.standing(t) : 0 };
     },
   };
 }
