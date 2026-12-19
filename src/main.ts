@@ -9,8 +9,8 @@ import { createPlayer } from "./ui/player";
 import { filedAgo, renderSheet } from "./ui/sheet";
 import { dateRange, number, shortDate } from "./ui/words";
 
-// Fill these in once the repo exists. Empty ones are not shown.
-const REPO = "", CONTACT = "";
+// Shown at the foot of the list. An empty one is left out.
+const REPO = "https://github.com/coconacodes/standing-timber", CONTACT = "";
 
 type Mode = "week" | "month" | "year";
 const MODES: Mode[] = ["week", "month", "year"];

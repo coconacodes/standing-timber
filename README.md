@@ -4,7 +4,7 @@
 
 ![1361 First Avenue as about 59 trees, beside the page's estimate and drafted message](docs/screens/t-7.png)
 
-- Live page: **[add the link once it is published]**
+- Live page: https://coconacodes.github.io/standing-timber/
 - Video: **[add the link once it is recorded]**
 
 Standing Timber reads New York City's live demolition filings and finds the buildings that likely hold old timber. It estimates how much wood is inside each one and shows the building turning back into the trees it was cut from. Then it drafts a message that a person can send to someone who saves old wood, while there is still time.
@@ -20,6 +20,8 @@ No salvage group has confirmed this idea yet.
 You need [Node](https://nodejs.org) 22 or newer. There are no keys and no server.
 
 ```
+git clone https://github.com/coconacodes/standing-timber.git
+cd standing-timber
 npm install
 npm run dev
 npm test
