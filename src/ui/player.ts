@@ -2,7 +2,7 @@ import { layOut } from "../model/beams";
 import type { Building } from "../model/wood";
 import { DURATION } from "../scene/building";
 import { byId } from "./dom";
-import { aboutBeams, number } from "./words";
+import { aboutBeams, number, shortDate } from "./words";
 
 export const VIEWS = [["Building", 0], ["Beams", 2.8], ["Trees", DURATION]] as const;
 
@@ -19,7 +19,7 @@ export function caption(b: Building, beams: number, t: number): [string, string]
     return [`about ${number(counted(b.trees, t))} trees`, `a crew might save ${b.treesLow} to ${b.treesHigh} trees' worth`];
   }
   if (t >= 0.7) return [`about ${aboutBeams(beams * between(t, 0.7, 2.8))} beams`, "a typical layout for a building this size"];
-  return [b.address, `built in ${b.year}`];
+  return [b.address, `filed ${shortDate(b.filed, b.filed)}, built in ${b.year}`];
 }
 
 export function createPlayer(on: { show(t: number): void; replay(): void }) {
