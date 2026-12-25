@@ -147,9 +147,12 @@ function draw(photo: HTMLImageElement, found: Row | null, k: number, sample: Lin
       return { x: a[0] + t * dx, y: a[1] + t * dy, nx: -dy / long, ny: dx / long };
     };
     const [j, at] = found.joists.map((j) => [j, spot(j)] as const).sort(([, p], [, q]) => Math.hypot(p.x - W / 2 / k, p.y - H / 2 / k) - Math.hypot(q.x - W / 2 / k, q.y - H / 2 / k))[0]!;
-    const off = (d: number): Point => [Math.min(W, Math.max(0, (at.x + at.nx * d) * k)), Math.min(H, Math.max(0, (at.y + at.ny * d) * k))], next = gapAt(found, at.x, at.y);
+    const off = (d: number, on = 0): Point => [Math.min(W, Math.max(0, (at.x + at.nx * d + at.ny * on) * k)), Math.min(H, Math.max(0, (at.y + at.ny * d - at.nx * on) * k))];
     ends = sample ? [[sample[0][0] * W, sample[0][1] * H], [sample[1][0] * W, sample[1][1] * H]] : [off(-j.wide / 2), off(j.wide / 2)];
-    span = [off(0), off(next)];
+    // The gold one sits further along the joist, towards the middle of the photo, so that the two can be told apart and picked up.
+    const step = (Math.min(W, H) * 0.24) / k, [px, py] = off(0, step), side = Math.hypot(px - W / 2, py - H / 2) <= Math.hypot(off(0, -step)[0] - W / 2, off(0, -step)[1] - H / 2) ? step : -step;
+    const next = gapAt(found, at.x + at.ny * side, at.y - at.nx * side);
+    span = [off(0, side), off(next, side)];
   }
   if (byHand) caliper(photo, svg, span, "the gap", "wide");
   if (byHand || found) caliper(photo, svg, ends, "the known length", "");

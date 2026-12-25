@@ -257,6 +257,22 @@ for (const [name, width, height] of [["phone", 390, 800], ["tablet", 768, 1024]]
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
 
+test("the two calipers never lie on top of each other when marking by hand", async ({ page }) => {
+  await world(page);
+  await page.goto("/");
+  await page.click("#open-photo"); await page.click("#photo-sample");
+  await expect(page.locator("#photo-found")).toContainText("joists marked", { timeout: 20_000 });
+  await page.click("#photo-hand"); await page.fill("#photo-known", "140");
+  const rings = await page.locator(".known-end circle.ring:not(.under)").evaluateAll((all) => all.map((c) => { const b = c.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2, b.width] as const; }));
+  expect(rings).toHaveLength(4);
+  rings.forEach(([x, y, wide], i) => rings.slice(0, i).forEach(([a, b]) => expect(Math.hypot(x - a, y - b)).toBeGreaterThan(wide * 1.1)));
+  for (const kind of [".wide", ":not(.wide)"]) { // each can be picked up by its ring
+    const b = (await page.locator(`.known-end${kind} circle.ring:not(.under)`).first().boundingBox())!, x = b.x + b.width / 2, y = b.y + b.height / 2;
+    await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 4, y - 9, { steps: 3 }); await page.mouse.move(x, y, { steps: 3 }); await page.mouse.up();
+  }
+  await expect(page.locator("#photo-out")).toHaveText(/^Gap about \d+ mm/);
+});
+
 test("if the model can't load, the photo is still there to mark by hand", async ({ page }) => {
   await world(page);
   await page.route("**/*.onnx", (r) => r.fulfill({ status: 503, body: "" }));
