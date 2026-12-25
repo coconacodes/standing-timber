@@ -111,19 +111,20 @@
       <div class="actions"><button type="button" class="button main" id="photo-pick">Choose a photo</button><button type="button" class="button" id="photo-sample">Try an example</button></div>
     </div>
     <div id="photo-stage" class="photo-stage"></div>
-    <div class="photo-busy"><p id="photo-busy" role="status"></p><progress id="photo-bar" max="1"></progress></div>
+    <div class="photo-busy"><p id="photo-busy" role="status"></p><progress id="photo-bar" max="1"></progress><button type="button" class="button" id="photo-skip">Skip the AI and mark it myself</button></div>
     <div class="photo-done">
-      <div id="photo-saved" class="photo-saved"><p>This is a saved result from the same two models.</p><button type="button" class="button" id="photo-live">Run the AI here</button><p class="hint">About 115 MB the first time.</p></div>
+      <div id="photo-saved" class="photo-saved"><p>Saved result from the same two models. Running them here loads about 115 MB.</p><button type="button" class="button" id="photo-live">Run the AI here</button></div>
       <div class="photo-row"><p id="photo-wood"></p><button type="button" class="turn" id="photo-is-wood">Yes, it's wood</button></div>
-      <p id="photo-found"></p>
+      <div class="photo-row"><p id="photo-found"></p><button type="button" class="turn" id="photo-hand">Mark it myself</button></div>
       <div id="photo-scale">
-        <p class="hint">Drag the white caliper to the two edges of one joist, or to the ends of the bank card.</p>
-        <div class="photo-known"><label for="photo-known">It measures</label><input id="photo-known" inputmode="decimal" autocomplete="off"><span id="photo-unit"></span><button type="button" class="button" id="photo-card">Bank card</button></div>
+        <p class="by-hand"><b class="key-white">White</b> goes across one joist, or along a bank card.<br><b class="key-gold">Gold</b> goes from the middle of one joist to the middle of the next.</p>
+        <p class="hint by-ai">Drag the white caliper to the two edges of one joist, or to the ends of the bank card.</p>
+        <div class="photo-known"><label for="photo-known">White measures</label><input id="photo-known" inputmode="decimal" autocomplete="off"><span id="photo-unit"></span><button type="button" class="button" id="photo-card">Bank card</button></div>
         <p id="photo-made-up" class="hint">Nobody measured this joist. The size is made up, to show how it works.</p>
         <p id="photo-out" class="photo-out" role="status"></p>
       </div>
       <div class="actions"><button type="button" class="button main" id="photo-use">Use this gap</button><button type="button" class="button" id="photo-again">Another photo</button></div>
-      <p class="hint">The AI only suggests. Nothing changes until you press a button.</p>
+      <p class="hint by-ai">The AI only suggests. Nothing changes until you press a button.</p>
     </div>
     <p class="hint photo-credit">Example photo: <a href="https://commons.wikimedia.org/wiki/File:Beata_Vergine_del_Soccorso,_soffitto_del_porticato_(Rovigo).JPG" target="_blank" rel="noreferrer">a church porch in Rovigo</a> by Threecharlie, <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noreferrer">CC BY-SA 3.0</a>, made smaller.</p>
   </dialog>

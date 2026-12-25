@@ -86,10 +86,20 @@
 .photo-stage img { display: block; max-width: 100%; max-height: 46dvh; }
 #photo[data-step="busy"] .photo-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, rgb(120 235 160 / 0.45) 48%, #B8FFD0 50%, transparent 51%) 0 0 / 100% 200%; animation: scan 2.2s linear infinite; }
 @keyframes scan { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
+.photo-stage .depth { position: absolute; inset: 0; width: 100%; height: 100%; }
+.photo-stage .depth[hidden] { display: none; }
+.ai-view { position: absolute; left: 8px; bottom: 8px; min-height: 36px; padding: 0 14px; background: var(--ink); color: #fff; border: 1px solid #fff; font-weight: 600; font-size: 14px; }
+.ai-view:hover { background: var(--fence); }
 .photo-marks { position: absolute; inset: 0; overflow: visible; width: 100%; height: 100%; touch-action: none; }
 .joist-mark { fill: rgb(90 230 140 / 0.28); stroke: #7DF5A6; stroke-width: 2; vector-effect: non-scaling-stroke; animation: fade 260ms ease both; }
 .known { stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .known.under { stroke: var(--ink); stroke-width: 5; }
+.known.wide:not(.under), .known-end.wide .ring:not(.under) { stroke: #FFC94D; }
+.by-hand, #photo[data-by="hand"] .by-ai, #photo[data-by="hand"] .photo-row { display: none; }
+#photo[data-by="hand"] .by-hand { display: block; }
+.key-white, .key-gold { padding: 1px 6px; background: var(--ink); color: #fff; }
+.key-gold { color: #FFC94D; }
+#photo-skip { width: 100%; margin-top: 12px; }
 .known-end { cursor: grab; }
 .known-end .ring { fill: none; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
 .known-end .ring.under { stroke: var(--ink); stroke-width: 7; }
@@ -99,9 +109,9 @@
 .close-up.left { right: auto; left: 8px; }
 .close-up::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#fff, #fff) 50% / 1px 28px no-repeat, linear-gradient(#fff, #fff) 50% / 28px 1px no-repeat; }
 #photo progress { width: 100%; height: 8px; margin-top: 8px; accent-color: var(--fence); }
-.photo-saved { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; background: var(--sky, #E3EAE7); }
+.photo-saved { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; background: var(--sky); font-size: 14px; }
 .photo-saved[hidden] { display: none; }
-.photo-saved .button { grid-column: 2; grid-row: 1 / 3; padding-inline: 14px; }
+.photo-saved .button { padding-inline: 14px; }
 .photo-row { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
 #photo-wood { font-weight: 600; }
 .photo-known { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
@@ -180,6 +190,15 @@
   #photo { padding: 16px; }
   #photo > * + * { margin-top: 12px; }
   .photo-head h2 { font-size: 20px; }
-  .photo-stage img { max-height: 36dvh; }
+  .photo-stage img { max-height: 31dvh; }
+  #photo[data-by="hand"] .photo-stage img { max-height: 44dvh; }
+  .photo-saved { font-size: 13px; padding: 8px 10px; }
+  .photo-saved .button { padding-inline: 10px; }
+  .photo-known { gap: 6px; }
+  .photo-known input { width: 60px; }
+  .photo-known .button { padding-inline: 10px; white-space: nowrap; }
+  #photo .turn { white-space: nowrap; }
+  #photo-found, #photo-wood { font-size: 15px; }
+  .photo-out { font-size: 16px; }
   .photo-done > * + * { margin-top: 8px; }
 }

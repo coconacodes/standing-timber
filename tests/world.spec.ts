@@ -155,10 +155,53 @@ test("the example photo opens at once, says it is a saved result, and downloads 
   await world(page);
   await page.goto("/");
   await page.click("#open-photo"); await page.click("#photo-sample");
-  await expect(page.locator("#photo-saved")).toContainText("saved result from the same two models");
+  await expect(page.locator("#photo-saved")).toContainText("Saved result from the same two models");
   await expect(page.locator("#photo-out")).toHaveText("Gap about 370 mm. Likely 300 mm to 430 mm.");
   await expect(page.locator(".joist-mark")).toHaveCount(8);
+  await expect(page.locator(".depth")).toBeHidden();
+  await page.click("text=AI view");
+  await expect(page.locator(".depth")).toBeVisible();
+  expect(await page.locator(".depth").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
   expect(asked).toEqual([]);
+});
+
+test("on a phone the photo screen fits, down to its main button", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await world(page);
+  await page.goto("/");
+  await page.click("#open-photo"); await page.click("#photo-sample");
+  for (const way of ["ai", "hand"]) {
+    if (way === "hand") await page.click("#photo-hand");
+    await expect(page.locator("#photo-use")).toBeInViewport({ ratio: 1 });
+    for (const id of ["#photo-card", "#photo-use", "#photo-again"]) { const b = (await page.locator(id).boundingBox())!; expect(b.x + b.width).toBeLessThanOrEqual(378); }
+  }
+});
+
+test("a photo can be marked by hand, with no model at all", async ({ page }) => {
+  await world(page);
+  await page.route("**/look.worker*", (r) => r.fulfill({ contentType: "text/javascript", body: "self.onmessage = () => {};" })); // a model that never arrives
+  await page.goto("/");
+  await find(page);
+  await page.click("#open-photo");
+  const png = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 600; c.height = 400; c.getContext("2d")!.fillRect(0, 0, 600, 400); return c.toDataURL(); });
+  await page.setInputFiles("#photo-file", { name: "ceiling.png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1]!, "base64") });
+  await page.click("#photo-skip");
+  await expect(page.locator("#photo-use")).toBeDisabled();
+  await page.fill("#photo-known", "120"); // white starts at 72 pixels and gold at 240, so the gap is 400 mm once both are set
+  const nudge = async (which: string) => { await page.locator(which).focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowLeft"); };
+  await expect(page.locator("#photo-out")).toHaveText("First drag the white ends into place.");
+  await nudge(".known-end:not(.wide) >> nth=0");
+  await expect(page.locator("#photo-out")).toHaveText("Now drag the gold ends into place.");
+  await expect(page.locator("#photo-use")).toBeDisabled();
+  await nudge(".known-end.wide >> nth=0");
+  await expect(page.locator("#photo-out")).toHaveText(/^Gap about 400 mm/);
+  const grip = page.locator(".known-end.wide").nth(1);
+  await grip.focus(); await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("Shift+ArrowRight"); await page.keyboard.press("Shift+ArrowRight");
+  await expect(page.locator("#photo-out")).toHaveText(/^Gap about 450 mm/);
+  await page.click("#photo-use");
+  await expect(page.locator("#m-apart")).toHaveValue("450");
+  await page.fill("#m-wide", "50"); await page.fill("#m-deep", "200");
+  await expect(page.locator("#message")).toHaveValue(/marked by hand on a photo/);
 });
 
 test("a photo fills in the gap only when the person says so", async ({ page }) => {
@@ -175,7 +218,11 @@ test("a photo fills in the gap only when the person says so", async ({ page }) =
   await expect(page.locator("#photo-wood")).toHaveText("Looks like wood (90% sure).");
   await expect(page.locator(".joist-mark").first()).toBeVisible();
   await expect(page.locator("#photo-use")).toBeDisabled(); // no size given yet
-  await page.fill("#photo-known", "130"); // the line lies over one 20-pixel joist, so 60 pixels is about 390 mm
+  await page.fill("#photo-known", "130");
+  await expect(page.locator("#photo-out")).toHaveText("First drag the white ends into place."); // where it starts is only a guess
+  await expect(page.locator("#photo-use")).toBeDisabled();
+  await page.locator(".known-end").first().focus(); await page.keyboard.press("ArrowRight"); await page.keyboard.press("ArrowLeft");
+  // the line lies over one 20-pixel joist, so 60 pixels is about 390 mm
   await expect(page.locator("#photo-out")).toHaveText(/^Gap about (3[6-9]0|4[0-2]0) mm/);
   await expect(page.locator("#m-apart")).toHaveValue("");
   // Pulling one end out makes the known length longer in the picture, so the gap gets smaller. Its grip must move that end only.

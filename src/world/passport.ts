@@ -18,7 +18,7 @@ const num = (v: unknown, low: number, high: number): number | null =>
 export function pack({ site: s, survey: v, on }: Passport): string {
   const data = [1, s.name, s.place, s.country, s.lat, s.lon,
     s.rings.map((r) => r.flatMap(([x, y]) => [Math.round(x * 10), Math.round(y * 10)])),
-    s.levels, s.built, s.material, s.osm, v.levels, v.span, v.wide, v.deep, v.apart, on, v.wood, v.photo];
+    s.levels, s.built, s.material, s.osm, v.levels, v.span, v.wide, v.deep, v.apart, on, v.wood, v.photo === "hand" ? 2 : v.photo === "ai"];
   const bytes = new TextEncoder().encode(JSON.stringify(data));
   return btoa(Array.from(bytes, (b) => String.fromCharCode(b)).join("")).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
@@ -51,7 +51,7 @@ export function unpack(text: string): Passport | null {
       },
       survey: {
         wood: typeof d[17] === "boolean" ? d[17] : null,
-        photo: d[18] === true,
+        photo: d[18] === true ? "ai" : d[18] === 2 ? "hand" : false,
         levels: Math.round(num(d[11], ...LIMITS.levels) ?? 1), span: num(d[12], ...LIMITS.span) ?? SPAN,
         wide: num(d[13], ...LIMITS.wide), deep: num(d[14], ...LIMITS.deep), apart: num(d[15], ...LIMITS.apart),
       },

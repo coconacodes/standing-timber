@@ -116,7 +116,7 @@ describe("the photo", () => {
     expect(gapAt(f, 9999)).toBeLessThanOrEqual(70);
   });
   it("keeps a gap read from a photo less certain than a tape", () => {
-    const plan = square([rect(8, 12)]), tape = work(plan, measured), photo = work(plan, { ...measured, photo: true });
+    const plan = square([rect(8, 12)]), tape = work(plan, measured), photo = work(plan, { ...measured, photo: "hand" });
     expect(photo.cubic.high).toBeGreaterThan(tape.cubic.high);
     expect(photo.cubic.low).toBeLessThan(tape.cubic.low);
     expect(LOOSE).toBeGreaterThanOrEqual(0.17); // nine test ceilings in ten were within 17%

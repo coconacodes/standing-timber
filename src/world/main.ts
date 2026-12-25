@@ -176,7 +176,7 @@ function link(): string {
   return `${location.origin}${location.pathname}#b=${pack({ site: { ...site, name: called(now!) }, survey, on })}`;
 }
 const measuredWords = (s: Survey) => (s.wide && s.deep && s.apart
-  ? `One beam was measured: ${say.small(s.wide, units)} × ${say.small(s.deep, units)}, set ${s.photo ? "about " : ""}${say.small(s.apart, units)} apart.${s.photo ? " The gap was read from a photo by an AI model." : ""}`
+  ? `One beam was measured: ${say.small(s.wide, units)} × ${say.small(s.deep, units)}, set ${s.photo ? "about " : ""}${say.small(s.apart, units)} apart.${s.photo ? s.photo === "ai" ? " The gap was read from a photo by an AI model." : " The gap was marked by hand on a photo." : ""}`
   : "Nobody has measured the beams yet, so this is a rough guess.");
 const comingDown = (n: Open) => (n.notice
   ? n.notice.city.says === "applied" ? `Someone applied to demolish it on ${fullDate(n.notice.date)}` : `${n.notice.city.name} issued a demolition permit for it on ${fullDate(n.notice.date)}`
@@ -284,7 +284,7 @@ function box(key: keyof typeof LIMITS, name: string): HTMLElement {
     input.setAttribute("aria-invalid", String(!good && !(empty && optional)));
     const limit = (v: number) => (plain ? String(v) : big ? say.long(v, units) : say.small(v, units));
     slot("tape-problem", good || (empty && optional) ? "" : `${name} should be between ${limit(low)} and ${limit(high)}.`);
-    const typedGap = key === "apart" ? { photo: false } : {}; // a tape beats a photo
+    const typedGap: Partial<Survey> = key === "apart" ? { photo: false } : {}; // a tape beats a photo
     if (good) change({ [key]: typed, ...typedGap }); else if (empty && optional) change({ [key]: null, ...typedGap });
   });
   return h("div", {}, h("label", { for: `m-${key}` }, plain ? name : `${name} (${say.unit(big, units)})`), input);
@@ -349,7 +349,7 @@ function render() {
     site.levels !== null && site.levels > 6 && h("p", { class: "warn" }, `The map says it has ${site.levels} floors. Most buildings this tall have concrete or steel ones.`),
     h("p", { class: "hint" }, "The map can't tell. Look for beams in a cellar or a loft."),
     h("button", { type: "button", class: "button main wide-button snap", id: "open-photo", click: () => openPhoto({ example: now!.from === "example", wide: now!.survey.wide, units, use: (got) => {
-      if (got.apart) { byId<HTMLInputElement>("m-apart").value = say.show(got.apart, false, units); change({ apart: Math.round(got.apart), wood: true, photo: true }); toast("Gap filled in from your photo"); }
+      if (got.apart) { byId<HTMLInputElement>("m-apart").value = say.show(got.apart, false, units); change({ apart: Math.round(got.apart), wood: true, photo: got.by ?? "ai" }); toast("Gap filled in from your photo"); }
       else { change({ wood: true }); toast("Marked as wood"); }
     } }) }, icon(), "Photograph the ceiling"),
     h("p", { class: "hint" }, "AI on your own device checks for wood and measures the gap between joists. Or say what you see:"),

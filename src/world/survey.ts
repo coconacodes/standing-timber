@@ -2,8 +2,8 @@ import { rows, type Plan, type Row } from "./shape";
 
 // What a person can measure on one beam with a tape. Millimetres. null means nobody has measured it.
 export type Tape = { wide: number | null; deep: number | null; apart: number | null };
-export type Survey = Tape & { wood: boolean | null; photo: boolean; levels: number; span: number }; // wood: are the floors wood, null when nobody knows; span: longest clear joist, in metres;
-// photo: the gap was read from a photo by a model, not measured
+export type Survey = Tape & { wood: boolean | null; photo: false | "ai" | "hand"; levels: number; span: number }; // wood: are the floors wood, null when nobody knows; span: longest clear joist, in metres;
+// photo: the gap came from a photo, found by a model or marked by hand, and was not measured
 
 // Before anyone measures, the page only assumes a joist lies somewhere between these two.
 // They are our own limits, not a survey: small joists set far apart, and big joists set close together.

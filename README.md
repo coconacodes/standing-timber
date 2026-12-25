@@ -13,7 +13,7 @@ Standing Timber has two pages.
 
 1. Search an address, share where you are, or pick a building from the latest demolition permits in Chicago, Seattle, Austin and Vancouver. A building that isn't on the map can be drawn from its length and width.
 2. Tap the right outline on the map. The building stands among its real neighbours.
-3. Photograph the ceiling. Two AI models on your own device say whether it looks like wood, mark the joists, and work out the gap between them. You check the marks, and nothing changes until you press a button.
+3. Photograph the ceiling. Two AI models on your own device say whether it looks like wood, mark the joists, and work out the gap between them. You check the marks, and nothing changes until you press a button. "AI view" shows the depth picture it read. If it finds nothing or gets it wrong, mark the joists yourself. That needs no download.
 4. Measure one joist's width and depth with a tape. The range shrinks with each number, and the page lays joists over the building's real shape. Until someone has looked, it promises nothing and says "up to".
 5. Get the likely lengths and how many of each, ask "how many pieces at least this long?", and download the list.
 6. Find carpenters, joiners, sawmills and reuse shops nearby, then pass the survey on as a link, a message or a printed poster with a QR code. The link holds the whole survey, so the next person can carry on measuring. No server keeps it.
