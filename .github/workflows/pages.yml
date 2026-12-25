@@ -28,6 +28,13 @@ jobs:
       - run: npx tsc --noEmit
       - run: npm test
       - run: npm run build
+      # The worldwide version lives on its own branch and is published beside this one, at /anywhere/.
+      - uses: actions/checkout@v7
+        with:
+          ref: anywhere
+          path: anywhere
+      - run: npm ci && npx tsc --noEmit && npm test && npm run build && cp -r dist ../dist/anywhere
+        working-directory: anywhere
       - uses: actions/configure-pages@v6
       - uses: actions/upload-pages-artifact@v5
         with:
