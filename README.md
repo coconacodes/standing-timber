@@ -57,7 +57,7 @@ npm test
 
 ## Where it has been entered
 
-The New York page was built from 19 December 2026 and entered in Arbiter Hacks V1. That version is on the `main` branch. The worldwide page, the joist model and the photo reader are new, and live on this `anywhere` branch.
+The New York page was built from 19 December 2026 and entered in Arbiter Hacks V1. The worldwide page, the photo reader and the joist model came after that. The newest version is on this `anywhere` branch, and `main` holds an earlier one.
 
 ## How the AI works
 
@@ -72,7 +72,7 @@ Everything runs inside the browser with [ONNX Runtime Web](https://onnxruntime.a
 
 ### How we trained it
 
-There is no public set of ceiling photos with the joists marked, so we drew one. [draw.mjs](train/draw.mjs) builds ceilings in three.js and saves each picture with the exact place of every joist. It varies the wood, boards, light, tilt, main beams, columns, pipes, lamps, carving and painted patterns, and it draws rooms with no joists too.
+We found no public set of ceiling photos with the joists marked, so we drew one. [draw.mjs](train/draw.mjs) builds ceilings in three.js and saves each picture with the exact place of every joist. It varies the wood, boards, light, tilt, main beams, columns, pipes, lamps, carving and painted patterns, and it draws rooms with no joists too.
 
 The model starts from MobileNetV3-Small, which has already learned from everyday photos, with a small decoder on top. [train.py](train/train.py) taught it joists on about 16,000 drawn ceilings, on one laptop graphics card. No real photo was used for training.
 
