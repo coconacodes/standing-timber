@@ -8,7 +8,7 @@ import * as say from "./units";
 
 const CARD = 85.6; // mm, the long side of every bank card (ISO/IEC 7810)
 // The two edges of one joist in the example photo, as shares of its sides. Nobody measured it: the size is made up.
-const SAMPLE = { mm: 140, ends: [[0.581, 0.192], [0.572, 0.224]] as [[number, number], [number, number]] };
+const SAMPLE = { mm: 140, ends: [[0.5845, 0.1803], [0.5755, 0.2122]] as [[number, number], [number, number]] };
 const NEAR = [233, 184, 114], FAR = [14, 42, 31]; // the AI view: joists are wood-coloured, the rest is dark
 const NS = "http://www.w3.org/2000/svg";
 

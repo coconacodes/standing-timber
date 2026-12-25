@@ -22,9 +22,9 @@ Standing Timber has two pages.
 
 No salvage group has confirmed this idea yet.
 
-| The photo, read on your own device | What would come out | A poster with the survey in its code |
-|---|---|---|
-| ![Eight joists marked in green, with a caliper across one](docs/screens/any-2-photo.jpg) | ![The list of joist lengths beside the building](docs/screens/any-4-measured.jpg) | ![A poster that says don't bin the beams](docs/screens/any-6-poster.jpg) |
+| Joists outlined on your own device | What our model sees | What would come out | A poster with the survey in its code |
+|---|---|---|---|
+| ![Joists outlined in green, with a caliper across one](docs/screens/any-2-photo.jpg) | ![The same ceiling with only the joists lit up](docs/screens/any-7-ai-view.jpg) | ![The list of joist lengths beside the building](docs/screens/any-4-measured.jpg) | ![A poster that says don't bin the beams](docs/screens/any-6-poster.jpg) |
 
 These pictures use the built-in example. Its joist sizes are made up to show how the page works, and nobody has measured that building.
 
@@ -84,7 +84,7 @@ Our first version used a pretrained depth model and hand-written rules. We kept 
 | Real photos without one: marked by mistake | 5 of 67 | **0 of 67** |
 | 144 drawn ceilings the model had not seen: row found | 78 | **126** |
 | Those gaps, within 18% of the true one | 52 of 78 | **113 of 126** |
-| Download | 27 MB | **4 MB** |
+| Size of the model | 27 MB | **4 MB** |
 
 What these numbers hide:
 
