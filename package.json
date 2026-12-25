@@ -21,6 +21,10 @@
   "dependencies": {
     "@fontsource/public-sans": "^5.3.1",
     "@fontsource/saira-stencil-one": "^5.3.1",
+    "@mapbox/vector-tile": "^3.0.0",
+    "onnxruntime-web": "^1.31.1",
+    "pbf": "^5.2.1",
+    "qrcode-generator": "^2.0.4",
     "three": "^0.187.0"
   },
   "devDependencies": {

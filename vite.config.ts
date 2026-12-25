@@ -19,6 +19,9 @@ const inlineStyles: Plugin = {
 export default defineConfig({
   base: "./", // so the page works in a GitHub Pages subfolder
   plugins: [inlineStyles],
-  build: { target: "es2022", chunkSizeWarningLimit: 700 },
+  build: {
+    target: "es2022", chunkSizeWarningLimit: 700,
+    rolldownOptions: { input: ["index.html", "new-york.html"] }, // any building on Earth, and New York's own records
+  },
   test: { include: ["tests/**/*.test.ts"] },
 });

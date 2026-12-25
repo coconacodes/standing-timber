@@ -4,7 +4,8 @@ import type { Building } from "../model/wood";
 
 // Scene units are feet. The lot is centred on the origin, the street runs along x at +z.
 export const DURATION = 7; // seconds from click to trees
-const STOREY = 10.5, LOG = 40; // storey height, usable log length of one tree
+export const STOREY = 10.5;
+const LOG = 40; // storey height, usable log length of one tree
 
 const ease = (x: number) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const phase = (t: number, from: number, to: number) => ease((t - from) / (to - from));
@@ -19,7 +20,7 @@ function random(seed: string) {
   };
 }
 
-type Beam = { at: THREE.Vector3; size: THREE.Vector3; floor: number; tree: number; slot: number };
+export type Beam = { at: THREE.Vector3; size: THREE.Vector3; floor: number; tree: number; slot: number };
 
 export type Stage = {
   group: THREE.Group; radius: number; // half the diagonal of everything the scene ever shows
@@ -29,12 +30,15 @@ export type Stage = {
   dispose(): void;
 };
 
+// What it takes to draw one building: its beams, its walls, its windows and its number of trees.
+export type Plot = {
+  id: string; trees: number; levels: number; top: number; width: number; depth: number;
+  beams: Beam[]; shell: THREE.BufferGeometry; panes: THREE.Matrix4[];
+};
+
 export function buildStage(b: Building): Stage {
   const f = layOut(b.area, b.front, b.floors);
-  const rnd = random(b.id);
-  const group = new THREE.Group();
   const top = f.floors * STOREY;
-  const trees = Math.max(1, b.trees);
 
   // Every beam, where it sits in the building.
   const beams: Beam[] = [];
@@ -50,9 +54,24 @@ export function buildStage(b: Building): Stage {
   }
   for (let i = 0; i < f.joistsPerRow; i++) push(0, top, rowZ(i), f.width, 0.67, 0.3, f.floors);
 
+  const bays = Math.max(2, Math.round(f.width / 8)), panes: THREE.Matrix4[] = [];
+  for (let n = 0; n < f.floors; n++) for (let i = 0; i < bays; i++) for (const side of [1, -1])
+    panes.push(new THREE.Matrix4().compose(
+      new THREE.Vector3(((i + 0.5) / bays - 0.5) * f.width, n * STOREY + 6, side * (f.depth / 2 + 0.75)),
+      new THREE.Quaternion(), new THREE.Vector3(f.width / bays * 0.45, 5.4, 0.12)));
+  return raise({
+    id: b.id, trees: Math.max(1, b.trees), levels: f.floors, top, width: f.width, depth: f.depth, beams, panes,
+    shell: new THREE.BoxGeometry(f.width + 1.4, top + 3, f.depth + 1.4).translate(0, (top + 3) / 2, 0),
+  });
+}
+
+export function raise({ id, trees, levels, top, width, depth, beams, shell, panes: windows }: Plot): Stage {
+  const rnd = random(id);
+  const group = new THREE.Group();
+
   // Where each tree stands: a jittered grid over the lot, spilling past it when the lot is full.
-  const ground = Math.max(f.width * f.depth, trees * 95);
-  const gw = Math.sqrt(ground * Math.min(1, Math.max(0.35, f.width / f.depth))), gd = ground / gw;
+  const ground = Math.max(width * depth, trees * 95);
+  const gw = Math.sqrt(ground * Math.min(1, Math.max(0.35, width / depth))), gd = ground / gw;
   const cols = Math.max(1, Math.round(Math.sqrt((trees * gw) / gd))), rows = Math.ceil(trees / cols);
   const spots = Array.from({ length: trees }, (_, i) => new THREE.Vector3(
     ((i % cols) + 0.5 + (rnd() - 0.5) * 0.6) / cols * gw - gw / 2, 0,
@@ -79,17 +98,14 @@ export function buildStage(b: Building): Stage {
   // The walls turn to frosted glass, then vanish from the bottom up behind this plane.
   const cut = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   const brick = new THREE.MeshStandardMaterial({ color: "#8e4a3a", roughness: 0.95, transparent: true, clippingPlanes: [cut], clipShadows: true });
-  const walls = new THREE.Mesh(new THREE.BoxGeometry(f.width + 1.4, top + 3, f.depth + 1.4).translate(0, (top + 3) / 2, 0), brick);
+  const walls = new THREE.Mesh(shell, brick);
   const glass = new THREE.MeshStandardMaterial({ color: "#26333a", roughness: 0.3, transparent: true, clippingPlanes: [cut] });
-  const bays = Math.max(2, Math.round(f.width / 8));
-  const panes = new THREE.InstancedMesh(box, glass, bays * f.floors * 2);
+  const panes = new THREE.InstancedMesh(box, glass, windows.length);
+  windows.forEach((w, i) => panes.setMatrixAt(i, w));
   const edges = new THREE.LineSegments(new THREE.EdgesGeometry(walls.geometry), new THREE.LineBasicMaterial({ color: "#5d3429", transparent: true }));
   for (const mesh of [beamMesh, trunkMesh, crownMesh, walls]) mesh.castShadow = mesh.receiveShadow = true;
   for (const mesh of [beamMesh, trunkMesh, crownMesh]) mesh.frustumCulled = false; // instances move after the first frame
   const m4 = new THREE.Matrix4(), p = new THREE.Vector3(), q = new THREE.Quaternion(), s = new THREE.Vector3();
-  let k = 0;
-  for (let n = 0; n < f.floors; n++) for (let i = 0; i < bays; i++) for (const side of [1, -1])
-    panes.setMatrixAt(k++, m4.compose(p.set(((i + 0.5) / bays - 0.5) * f.width, n * STOREY + 6, side * (f.depth / 2 + 0.75)), q.identity(), s.set(f.width / bays * 0.45, 5.4, 0.12)));
   group.add(walls, panes, edges, beamMesh, trunkMesh, crownMesh);
 
   const upright = new THREE.Quaternion(), flat = new THREE.Quaternion();
@@ -107,9 +123,9 @@ export function buildStage(b: Building): Stage {
     edges.material.opacity = 1 - phase(t, 5.6, 6.4); walls.visible = edges.visible = t < 6.4;
 
     beams.forEach((beam, i) => {
-      const start = 0.7 + (beam.floor / (f.floors + 1)) * 1.5;
+      const start = 0.7 + (beam.floor / (levels + 1)) * 1.5;
       const grow = phase(t, start, start + 0.55);
-      const wave = beam.tree / trees, up = 3.1 + (beam.floor / (f.floors + 1)) * 0.3 + wave; // lowest floors first
+      const wave = beam.tree / trees, up = 3.1 + (beam.floor / (levels + 1)) * 0.3 + wave; // lowest floors first
       const lift = phase(t, up, up + 1.5);
       const spot = spots[beam.tree]!, piece = (LOG * tall[beam.tree]!) / perTree;
       end.set(spot.x, (beam.slot + 0.5) * piece, spot.z);
@@ -141,7 +157,7 @@ export function buildStage(b: Building): Stage {
   show(0);
 
   return {
-    group, radius: Math.hypot(Math.max(f.width, gw), Math.max(f.depth, gd), LOG * 1.8) / 2, side: Math.max(f.width, gw) / 2, show,
+    group, radius: Math.hypot(Math.max(width, gw), Math.max(depth, gd), LOG * 1.8) / 2, side: Math.max(width, gw) / 2, show,
     standing: (t) => spots.filter((_, i) => t >= 5 + i / trees).length,
     dispose() {
       for (const g of [box, trunkGeo, cone, walls.geometry, edges.geometry]) g.dispose();
