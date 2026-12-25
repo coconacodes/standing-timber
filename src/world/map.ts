@@ -42,12 +42,15 @@ type Photon = { features: { geometry: { coordinates: Point }; properties: Record
 
 export async function findPlace(text: string): Promise<Place[]> {
   const { features } = await ask<Photon>(`https://photon.komoot.io/api/?limit=5&lang=en&q=${encodeURIComponent(text)}`);
-  return features.map(({ geometry: { coordinates: [lon, lat] }, properties: p }) => {
+  const all = features.map(({ geometry: { coordinates: [lon, lat] }, properties: p }) => {
     const street = [p.housenumber, p.street].filter(Boolean).join(" ");
     const name = p.housenumber ? street : p.name || street || p.city || "Unnamed place";
     const under = [name === street ? "" : street, p.city || p.county, p.state, p.country].filter((x, i, all) => x && all.indexOf(x) === i).join(", ");
     return { name, under, country: p.countrycode ?? "", lat, lon };
   });
+  // A door and the shop behind it come back as two answers with one name. One is enough.
+  const same = (a: Place, b: Place) => a.name === b.name && a.under === b.under && Math.hypot(a.lat - b.lat, a.lon - b.lon) < 0.002;
+  return all.filter((a, i) => all.findIndex((b) => same(a, b)) === i);
 }
 
 // ---- The buildings around a place
@@ -133,7 +136,18 @@ export function takers(elements: Element[], from: LatLon): Taker[] {
 
 export async function nearby(lat: number, lon: number): Promise<Taker[]> {
   const w = `(around:${REACH},${lat.toFixed(4)},${lon.toFixed(4)})`; // rounded: the server needs the area, not the door
-  return takers(await askMap(
+  const full = askMap(
     `(nwr${w}[craft~"^(carpenter|cabinet_maker|joiner|sawmill)$"];nwr${w}[amenity=recycling]["recycling:wood"=yes];`
-    + `nwr${w}[shop~"^(doityourself|trade|building_materials|second_hand|antiques|charity|furniture)$"][name~"salvage|reclaim|reuse|re-use|restore|kringloop|bauteil|r[eé]emploi|recuper",i];);out tags center 150;`), { lat, lon });
+    + `nwr${w}[shop~"^(doityourself|trade|building_materials|second_hand|antiques|charity|furniture)$"][name~"salvage|reclaim|reuse|re-use|restore|kringloop|bauteil|r[eé]emploi|recuper",i];);out tags center 150;`);
+  // Photon knows the crafts but not their websites, so the full map gets a few seconds to answer first.
+  const backup = crafts(lat, lon), late = new Promise<never>((_, no) => setTimeout(() => no(new Error("late")), PATIENCE + 2000));
+  full.catch(() => {}); backup.catch(() => {});
+  return takers(await Promise.race([full, late]).catch(() => backup).catch(() => full), { lat, lon });
+}
+async function crafts(lat: number, lon: number): Promise<Element[]> {
+  const tags = Object.keys(KINDS).map((k) => `&osm_tag=craft:${k}`).join("");
+  const { features } = await ask<Photon>(`https://photon.komoot.io/reverse?lat=${lat.toFixed(4)}&lon=${lon.toFixed(4)}&radius=${REACH / 1000}&limit=40&lang=en${tags}`);
+  return features.map(({ geometry: { coordinates: [x, y] }, properties: p }) => ({
+    type: { N: "node", W: "way", R: "relation" }[p.osm_type ?? "N"] ?? "node", id: p.osm_id ?? 0, lat: y, lon: x, tags: { name: p.name ?? "", craft: p.osm_value ?? "" },
+  })) as Element[];
 }

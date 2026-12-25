@@ -62,6 +62,14 @@
 .wide-button { width: 100%; }
 
 /* The photo reader */
+@media (min-width: 900px) {
+  #photo[data-step="done"], #photo[data-step="busy"] { width: min(1040px, calc(100vw - 48px)); }
+  #photo[data-step="busy"] .photo-stage img, #photo[data-step="done"] .photo-stage img { max-height: min(72dvh, 680px); }
+  #photo[open][data-step="done"] { display: grid; grid-template-columns: auto minmax(320px, 1fr); column-gap: 32px; }
+  #photo[data-step="done"] .photo-head { grid-column: 1 / -1; }
+  #photo[data-step="done"] .photo-done { align-self: center; }
+  #photo[data-step="done"] .photo-stage { margin-inline: 0; }
+}
 #photo { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px 24px; }
 #photo > * + * { margin-top: 16px; }
 .photo-head { display: flex; gap: 16px; justify-content: space-between; align-items: center; }
@@ -78,7 +86,7 @@
 .photo-stage img { display: block; max-width: 100%; max-height: 46dvh; }
 #photo[data-step="busy"] .photo-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, rgb(120 235 160 / 0.45) 48%, #B8FFD0 50%, transparent 51%) 0 0 / 100% 200%; animation: scan 2.2s linear infinite; }
 @keyframes scan { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
-.photo-marks { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; }
+.photo-marks { position: absolute; inset: 0; overflow: visible; width: 100%; height: 100%; touch-action: none; }
 .joist-mark { fill: rgb(90 230 140 / 0.28); stroke: #7DF5A6; stroke-width: 2; vector-effect: non-scaling-stroke; animation: fade 260ms ease both; }
 .known { stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
 .known.under { stroke: var(--ink); stroke-width: 5; }
@@ -94,6 +102,7 @@
 .photo-row { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
 #photo-wood { font-weight: 600; }
 .photo-known { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.photo-known label { white-space: nowrap; }
 .photo-known input { width: 88px; height: 40px; padding: 0 10px; border: 1px solid var(--muted); background: var(--paper); }
 .photo-out { margin-top: 8px; font-size: 18px; font-weight: 600; color: var(--heartwood); }
 #photo[data-step="done"] .photo-credit, #photo[data-step="busy"] .photo-credit { display: none; }
@@ -165,4 +174,9 @@
   .world .list { overflow: visible; mask-image: none; }
   .world .panel footer { display: block; padding: 12px 16px; }
   .poster-row { flex-direction: column; }
+  #photo { padding: 16px; }
+  #photo > * + * { margin-top: 12px; }
+  .photo-head h2 { font-size: 20px; }
+  .photo-stage img { max-height: 36dvh; }
+  .photo-done > * + * { margin-top: 8px; }
 }

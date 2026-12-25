@@ -40,7 +40,7 @@ function gap(): number | null {
   const apart = found && mm && mm >= 5 && long > 2 ? (gapAt(found, along()) * showing!.k * mm) / long : null;
   const even = (mm: number) => (u === "metric" ? Math.round(mm / 10) * 10 : mm), u = ask?.units ?? "metric";
   const good = apart !== null && apart >= 150 && apart <= 3000;
-  out.textContent = !found ? "" : apart === null ? "Type how long the white line is." : good
+  out.textContent = !found ? "" : long <= 2 ? "Drag the two ends of the caliper apart." : apart === null ? "Type how far apart the two ends are." : good
     ? `Gap about ${say.small(even(apart), u)}. Likely ${say.small(even(apart * (1 - LOOSE)), u)} to ${say.small(even(apart * (1 + LOOSE)), u)}.`
     : `That gives a gap of ${say.small(apart, u)}, which can't be right. Check the line and its length.`;
   byId<HTMLButtonElement>("photo-use").disabled = !good || (isExample && !ask?.example);
@@ -72,7 +72,8 @@ function draw(photo: HTMLImageElement, found: Found | null, k: number, set: type
     const line = [el("line", { class: "known under" }), el("line", { class: "known" })];
     const place = () => {
       for (const l of line) { l.setAttribute("x1", String(ends[0][0])); l.setAttribute("y1", String(ends[0][1])); l.setAttribute("x2", String(ends[1][0])); l.setAttribute("y2", String(ends[1][1])); }
-      dots.forEach((d, i) => d.setAttribute("transform", `translate(${ends[i]!.join()})`));
+      const turn = (Math.atan2(ends[1][1] - ends[0][1], ends[1][0] - ends[0][0]) * 180) / Math.PI;
+      dots.forEach((d, i) => d.setAttribute("transform", `translate(${ends[i]!.join()}) rotate(${turn + (i ? 0 : 180)})`));
       gap();
     };
     // What lies under the finger, four times larger, in the corner away from it.
@@ -84,16 +85,19 @@ function draw(photo: HTMLImageElement, found: Found | null, k: number, set: type
     };
     const dots = [0, 1].map((i) => {
       const g = el("g", { class: "known-end", tabindex: 0, role: "button", "aria-label": `End ${i + 1} of the known length. Move it with the arrow keys.` });
-      g.append(el("circle", { r: r * 2.4, fill: "transparent" }), el("circle", { r, class: "ring under" }), el("circle", { r, class: "ring" }));
+      // Like a caliper: a jaw at the edge, and a grip outside it that the finger can hold without hiding the edge.
+      const jaw = `M0 ${-r}V${r}M0 0H${r * 1.4}`;
+      g.append(el("circle", { cx: r * 2.4, r: r * 2.4, fill: "transparent" }), ...["ring under", "ring"].flatMap((c) => [el("path", { d: jaw, class: c }), el("circle", { cx: r * 2.4, r, class: c })]));
+      let hold: [number, number] = [0, 0];
+      const under = (e: Event): [number, number] => { const b = svg.getBoundingClientRect(), p = e as PointerEvent; return [((p.clientX - b.left) / b.width) * W, ((p.clientY - b.top) / b.height) * H]; };
       const move = (x: number, y: number) => { ends[i] = [Math.max(0, Math.min(W, x)), Math.max(0, Math.min(H, y))]; place(); near(i); };
       g.addEventListener("focus", () => near(i));
       g.addEventListener("blur", () => { closeUp.hidden = true; });
-      g.addEventListener("pointerdown", (e) => { g.setPointerCapture((e as PointerEvent).pointerId); e.preventDefault(); (g as SVGElement).focus(); });
+      g.addEventListener("pointerdown", (e) => { g.setPointerCapture((e as PointerEvent).pointerId); e.preventDefault(); const p = under(e); hold = [ends[i]![0] - p[0], ends[i]![1] - p[1]]; (g as SVGElement).focus(); });
       g.addEventListener("pointermove", (e) => {
-        const p = e as PointerEvent;
-        if (!g.hasPointerCapture(p.pointerId)) return;
-        const b = svg.getBoundingClientRect();
-        move(((p.clientX - b.left) / b.width) * W, ((p.clientY - b.top) / b.height) * H);
+        if (!g.hasPointerCapture((e as PointerEvent).pointerId)) return;
+        const p = under(e);
+        move(p[0] + hold[0], p[1] + hold[1]);
       });
       g.addEventListener("keydown", (e) => {
         const d = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[(e as KeyboardEvent).key];

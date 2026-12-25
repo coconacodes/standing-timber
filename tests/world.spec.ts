@@ -9,7 +9,8 @@ const house = (id: number, x: number, tags = {}) => ({
 
 // Every outside service is answered here, so the tests never depend on one being up.
 async function world(page: Page, { map = "ok", cities = true } = {}) {
-  await page.route("https://photon.komoot.io/**", (r) => r.fulfill({ headers, json: { features: [
+  await page.route("https://photon.komoot.io/**", (r) => r.fulfill({ headers, json: { features: r.request().url().includes("/reverse") ? [
+    { geometry: { coordinates: [-0.07, 51.52] }, properties: { osm_type: "W", osm_id: "12", osm_value: "carpenter", name: "The Backup Joinery" } }] : [
     { geometry: { coordinates: [at.lon, at.lat] }, properties: { housenumber: "4", street: "High Street", city: "London", country: "United Kingdom", countrycode: "GB" } }] } }));
   const answer = (q: string) => (q.includes("craft")
     ? [{ type: "node", id: 9, lat: 51.51, lon: -0.07, tags: { craft: "joiner", name: "Oak & Sons", website: "https://oak.example" } }]
@@ -26,7 +27,6 @@ async function world(page: Page, { map = "ok", cities = true } = {}) {
 const find = async (page: Page) => {
   await page.fill("#address", "4 High Street, London");
   await page.press("#address", "Enter");
-  await page.locator("#answer .choice").first().click();
   await expect(page.locator("#sheet-title")).toHaveText("4 High Street");
 };
 const measure = async (page: Page) => {
@@ -117,12 +117,25 @@ test("a busy map is asked elsewhere, and a dead one still leaves a way through",
   await page.unrouteAll();
   await world(page, { map: "down", cities: false });
   await page.fill("#address", "4 High Street"); await page.press("#address", "Enter");
-  await page.locator("#answer .choice").first().click();
   await expect(page.locator("#answer")).toContainText("The map is busy");
   await page.click("text=Type its size instead");
   await page.fill("#size-name", "The old mill"); await page.fill("#size-long", "9"); await page.fill("#size-wide", "5.6");
   await page.click("text=Draw it");
   await expect(page.locator("#sheet-title")).toHaveText("The old mill");
+});
+
+test("carpenters are still found when the big map is down, and one address is never listed twice", async ({ page }) => {
+  await world(page, { map: "down" });
+  await page.goto("/");
+  await page.click("text=Find who nearby may want it");
+  await expect(page.locator("#takers li")).toContainText("The Backup Joinery");
+  await expect(page.locator("#message")).toHaveValue(/^Subject: Old beams at Example: 94-96 Commercial Street/); // nobody measured the example
+  await page.click("#make-poster"); await expect(page.locator("#poster-where")).toContainText("Example: 94-96"); await page.click("#poster >> text=Close");
+  await expect(page.locator("#takers a")).toHaveAttribute("href", "https://www.openstreetmap.org/way/12");
+  const flat = (city: string, lat: number, name?: string) => ({ geometry: { coordinates: [at.lon, lat] }, properties: { housenumber: "25", street: "Long Street", city, ...(name ? { name } : {}) } });
+  await page.route("https://photon.komoot.io/api/**", (r) => r.fulfill({ headers, json: { features: [flat("Bath", 51.4), flat("Bath", 51.4001, "A shop"), flat("York", 54)] } }));
+  await page.fill("#address", "25 Long Street"); await page.press("#address", "Enter");
+  await expect(page.locator("#answer .choice")).toHaveText(["25 Long StreetBath", "25 Long StreetYork"]);
 });
 
 test("a demolition permit opens its building, and a missing city is named", async ({ page }) => {
@@ -153,6 +166,12 @@ test("a photo fills in the gap only when the person says so", async ({ page }) =
   await page.fill("#photo-known", "130"); // the line lies over one 20-pixel joist, so 60 pixels is about 390 mm
   await expect(page.locator("#photo-out")).toHaveText(/^Gap about (3[6-9]0|4[0-2]0) mm/);
   await expect(page.locator("#m-apart")).toHaveValue("");
+  // Pulling one end out makes the known length longer in the picture, so the gap gets smaller. Its grip must move that end only.
+  const grip = (await page.locator(".known-end circle.ring:not(.under)").nth(1).boundingBox())!, x = grip.x + grip.width / 2, y = grip.y + grip.height / 2;
+  await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + 30, y, { steps: 5 }); await expect(page.locator(".close-up")).toBeVisible();
+  await expect(page.locator("#photo-out")).toHaveText(/^Gap about (1[5-9]0|2\d0) mm/);
+  await page.mouse.move(x, y, { steps: 5 }); await page.mouse.up();
+  await expect(page.locator("#photo-out")).toHaveText(/^Gap about (3[6-9]0|4[0-2]0) mm/);
   await page.click("#photo-use");
   await expect(page.locator("#m-apart")).toHaveValue(/^(3[6-9]0|4[0-2]0)$/);
   await expect(page.locator("#wood-true")).toHaveAttribute("aria-pressed", "true");

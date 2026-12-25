@@ -173,7 +173,7 @@ const mailTo = () => {
 
 function link(): string {
   const { site, survey, on } = now!;
-  return `${location.origin}${location.pathname}#b=${pack({ site, survey, on })}`;
+  return `${location.origin}${location.pathname}#b=${pack({ site: { ...site, name: called(now!) }, survey, on })}`;
 }
 const measuredWords = (s: Survey) => (s.wide && s.deep && s.apart
   ? `One beam was measured: ${say.small(s.wide, units)} × ${say.small(s.deep, units)}, set ${s.photo ? "about " : ""}${say.small(s.apart, units)} apart.${s.photo ? " The gap was read from a photo by an AI model." : ""}`
@@ -182,10 +182,13 @@ const comingDown = (n: Open) => (n.notice
   ? n.notice.city.says === "applied" ? `Someone applied to demolish it on ${fullDate(n.notice.date)}` : `${n.notice.city.name} issued a demolition permit for it on ${fullDate(n.notice.date)}`
   : "");
 
+// Nobody has measured the example, so whatever leaves the page says that it is one.
+function called(n: Open) { return n.from === "example" ? `Example: ${n.site.name}` : n.site.name; }
+
 function message(): string {
   const n = now!, { site, survey, result: r } = n;
-  const where = [site.name, site.place].filter(Boolean).join(", "), down = comingDown(n);
-  return `Subject: Old beams at ${site.name}
+  const where = [called(n), site.place].filter(Boolean).join(", "), down = comingDown(n);
+  return `Subject: Old beams at ${called(n)}
 
 Hello,
 
@@ -390,14 +393,14 @@ function render() {
   numbers();
 }
 
-const picture = () => viewer!.picture(1440, 900, [now!.site.name, `${span(now!.result.trees)} trees${now!.survey.wood ? " of old joists" : ", if its floors are wood"}.`]);
+const picture = () => viewer!.picture(1440, 900, [called(now!), `${span(now!.result.trees)} trees${now!.survey.wood ? " of old joists" : ", if its floors are wood"}.`]);
 
 // ---- The poster
 
 let art = "";
 async function poster() {
   const n = now!, { site, result: r } = n;
-  byId("poster-where").textContent = [site.name, site.place].filter(Boolean).join(", ");
+  byId("poster-where").textContent = [called(n), site.place].filter(Boolean).join(", ");
   byId("poster-wood").textContent = n.survey.wood === false ? "No wooden floors found." : `Likely ${span(r.joists)} old joists, up to ${say.long(r.lengths[0]?.metres ?? 0, units)} long.`;
   byId("poster-how").textContent = [comingDown(n) && `${comingDown(n)}.`, measuredWords(n.survey), `Checked ${fullDate(n.on)}.`].filter(Boolean).join(" ");
   const code = qrcode(0, "L");
@@ -462,6 +465,7 @@ byId("find").addEventListener("submit", async (e) => {
     const places = await findPlace(text);
     if (id !== turn) return;
     if (!places.length) tell("No place found. Check the spelling, or add the town.", typeSize());
+    else if (places.length === 1) await go(places[0]!); // nothing to choose from
     else tell("Which one?", ...places.map((p) => h("button", { type: "button", class: "choice", click: () => void go(p) }, p.name, h("small", {}, p.under))));
   } catch {
     if (id === turn) tell("The address finder is not answering. Try again in a minute.", typeSize());

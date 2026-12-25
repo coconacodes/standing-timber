@@ -2,14 +2,14 @@
 
 **Find the old beams in any building, before it falls.**
 
-![1361 First Avenue as about 59 trees, beside the page's estimate and drafted message](docs/screens/t-7.png)
+![An example building in London as 20 to 36 trees, among its real neighbours](docs/screens/any-3-trees.jpg)
 
-- Live page: https://coconacodes.github.io/standing-timber/
+- Live page: https://coconacodes.github.io/standing-timber/anywhere/
 - Video: **[add the link once it is recorded]**
 
 Standing Timber has two pages.
 
-**[Any building in the world](https://coconacodes.github.io/standing-timber/)** turns one tape measure into a list of timber:
+**[Any building in the world](https://coconacodes.github.io/standing-timber/anywhere/)** turns one tape measure into a list of timber:
 
 1. Search an address, share where you are, or pick a building from the latest demolition permits in Chicago, Seattle, Austin and Vancouver. A building that isn't on the map can be drawn from its length and width.
 2. Tap the right outline on the map. The building stands among its real neighbours.
@@ -18,9 +18,17 @@ Standing Timber has two pages.
 5. Get the likely lengths and how many of each, ask "how many pieces at least this long?", and download the list.
 6. Find carpenters, joiners, sawmills and reuse shops nearby, then pass the survey on as a link, a message or a printed poster with a QR code. The link holds the whole survey, so the next person can carry on measuring. No server keeps it.
 
-**[New York](https://coconacodes.github.io/standing-timber/new-york.html)** reads New York City's live demolition filings and finds the buildings that likely hold old timber, from the city's own property records. It estimates how much wood is inside each one and shows the building turning back into the trees it was cut from. Then it drafts a message that a person can send to someone who saves old wood, while there is still time.
+**[New York](https://coconacodes.github.io/standing-timber/anywhere/new-york.html)** reads New York City's live demolition filings and finds the buildings that likely hold old timber, from the city's own property records. It estimates how much wood is inside each one and shows the building turning back into the trees it was cut from. Then it drafts a message that a person can send to someone who saves old wood, while there is still time.
 
 No salvage group has confirmed this idea yet.
+
+| The photo, read on your own device | What would come out | A poster with the survey in its code |
+|---|---|---|
+| ![Eight joists marked in green, with a caliper across one](docs/screens/any-2-photo.jpg) | ![The list of joist lengths beside the building](docs/screens/any-4-measured.jpg) | ![A poster that says don't bin the beams](docs/screens/any-6-poster.jpg) |
+
+These pictures use the built-in example. Its joist sizes are made up to show how the page works, and nobody has measured that building.
+
+The New York page:
 
 | As it stands | The beams, in a typical layout | Beams in flight |
 |---|---|---|
@@ -31,7 +39,7 @@ No salvage group has confirmed this idea yet.
 You need [Node](https://nodejs.org) 22 or newer. There are no keys and no server.
 
 ```
-git clone https://github.com/coconacodes/standing-timber.git
+git clone -b anywhere https://github.com/coconacodes/standing-timber.git
 cd standing-timber
 npm install
 npm run dev
@@ -46,6 +54,10 @@ npm test
 | `npm run test:browser` | Opens the built page in a real browser. Run `npx playwright install chromium` once first. |
 | `npm run check-live` | Compares the live city totals with the run of 20 December 2026 |
 | `npm run snapshot` | Refreshes the saved copy that shows when the city's site is down |
+
+## Where it has been entered
+
+The New York page was built from 19 December 2026 and entered in Arbiter Hacks V1. That version is on the `main` branch. The worldwide page and the AI photo reader are new, and live on this `anywhere` branch.
 
 ## How the AI works
 
