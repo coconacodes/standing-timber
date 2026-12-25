@@ -2,7 +2,7 @@
 # pip install torch torchvision pillow numpy onnx
 # python train/train.py pictures/a,pictures/b 6000 joists           (folders, steps, name)
 # python train/train.py pictures/a,pictures/b 9000 better joists.pt (carry on from an earlier model)
-# Starts from MobileNetV3-Small, taught on ImageNet: https://download.pytorch.org/models/mobilenet_v3_small-047dcff4.pth
+# Starts from MobileNetV3-Small, taught on ImageNet. It downloads those weights from pytorch.org the first time.
 import torch, torch.nn as nn, torch.nn.functional as F, numpy as np, glob, sys, time, random, json
 from PIL import Image
 from concurrent.futures import ThreadPoolExecutor
@@ -13,7 +13,7 @@ class Net(nn.Module): # MobileNetV3-Small, taught on ImageNet photos, with a sma
         super().__init__()
         from torchvision.models import mobilenet_v3_small
         m=mobilenet_v3_small(); 
-        if base: m.load_state_dict(torch.load(base,weights_only=True))
+        if base: m.load_state_dict(torch.hub.load_state_dict_from_url('https://download.pytorch.org/models/'+base,check_hash=True)) # 10 MB, kept after the first time
         f=m.features; s.a=f[0]; s.b=f[1]; s.c=f[2:4]; s.d=f[4:9]; s.e=f[9:12]
         s.u4=block(c[4]+c[3],64); s.u3=block(64+c[2],40); s.u2=block(40+c[1],24); s.u1=nn.Sequential(block(24+c[0],24),block(24,24)); s.out=nn.Conv2d(24,1,1)
         s.register_buffer('m',torch.tensor([.485,.456,.406]).view(1,3,1,1)); s.register_buffer('v',torch.tensor([.229,.224,.225]).view(1,3,1,1))

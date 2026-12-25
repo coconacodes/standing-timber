@@ -76,14 +76,25 @@ There is no public set of ceiling photos with the joists marked, so we drew one.
 
 The model starts from MobileNetV3-Small, which has already learned from everyday photos, with a small decoder on top. [train.py](train/train.py) taught it joists on about 16,000 drawn ceilings, on one laptop graphics card. No real photo was used for training.
 
+To train it again:
+
+```bash
+node train/draw.mjs . pictures/a 2000 1            # draw 2,000 ceilings
+SIZE=2 node train/draw.mjs . pictures/test 100 9   # draw a test set, larger and with known sizes
+python train/train.py pictures/a 6000 joists       # teach the model, 6,000 steps
+node train/test.mjs pictures/test joists.onnx      # test it
+```
+
+The top of each file says what it needs.
+
 Our first version used a pretrained depth model and hand-written rules. We kept the new one only because it did better on the same tests:
 
 | Test | First version | Our model |
 |---|---|---|
 | Real photos with a row of joists: row found | 9 of 15 | 9 of 15 |
 | Real photos without one: marked by mistake | 5 of 67 | **0 of 67** |
-| 144 drawn ceilings the model had not seen: row found | 78 | **126** |
-| Those gaps, within 18% of the true one | 52 of 78 | **113 of 126** |
+| 144 drawn ceilings the model had not seen: row found | 78 | **125** |
+| Those gaps, within 18% of the true one | 52 of 78 | **112 of 125** |
 | Size of the model | 27 MB | **4 MB** |
 
 What these numbers hide:
