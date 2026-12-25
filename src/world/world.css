@@ -99,6 +99,9 @@
 .close-up.left { right: auto; left: 8px; }
 .close-up::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#fff, #fff) 50% / 1px 28px no-repeat, linear-gradient(#fff, #fff) 50% / 28px 1px no-repeat; }
 #photo progress { width: 100%; height: 8px; margin-top: 8px; accent-color: var(--fence); }
+.photo-saved { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; background: var(--sky, #E3EAE7); }
+.photo-saved[hidden] { display: none; }
+.photo-saved .button { grid-column: 2; grid-row: 1 / 3; padding-inline: 14px; }
 .photo-row { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
 #photo-wood { font-weight: 600; }
 .photo-known { display: flex; gap: 8px; align-items: center; margin-top: 8px; }

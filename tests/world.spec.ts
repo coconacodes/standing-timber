@@ -149,6 +149,18 @@ test("a demolition permit opens its building, and a missing city is named", asyn
   await expect(page.locator('label[for="m-wide"]')).toHaveText("Width (in)"); // an American address
 });
 
+test("the example photo opens at once, says it is a saved result, and downloads no model", async ({ page }) => {
+  const asked: string[] = [];
+  page.on("request", (r) => { if (/huggingface|hf\.co|look\.worker/.test(r.url())) asked.push(r.url()); });
+  await world(page);
+  await page.goto("/");
+  await page.click("#open-photo"); await page.click("#photo-sample");
+  await expect(page.locator("#photo-saved")).toContainText("saved result from the same two models");
+  await expect(page.locator("#photo-out")).toHaveText("Gap about 370 mm. Likely 300 mm to 430 mm.");
+  await expect(page.locator(".joist-mark")).toHaveCount(8);
+  expect(asked).toEqual([]);
+});
+
 test("a photo fills in the gap only when the person says so", async ({ page }) => {
   await world(page);
   // Stands in for the two models: a ceiling with joists 60 pixels apart in a picture 518 wide.

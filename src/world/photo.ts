@@ -1,5 +1,6 @@
 import { byId, h } from "../ui/dom";
 import example from "./example-ceiling.jpg";
+import saved from "./example-reading.json";
 import { findJoists, gapAt, type Found } from "./joists";
 import type { Reply } from "./look.worker";
 import { LOOSE } from "./survey";
@@ -115,7 +116,7 @@ function draw(photo: HTMLImageElement, found: Found | null, k: number, set: type
   stage.replaceChildren(photo, svg, closeUp);
 }
 
-function verdict(r: Extract<Reply, { type: "seen" }>, found: Found | null) {
+function verdict(r: { wood: number }, found: Found | null) {
   const share = `${Math.round(r.wood * 100)}%`, wood = r.wood >= 0.5;
   byId("photo-wood").textContent = wood ? `Looks like wood (${share} sure).` : `Doesn't look like wood to the model (${share}). It misses some, so trust your eyes.`;
   byId("photo-is-wood").hidden = isExample && !ask?.example;
@@ -125,7 +126,8 @@ function verdict(r: Extract<Reply, { type: "seen" }>, found: Found | null) {
   byId("photo-use").hidden = !found;
 }
 
-async function read(file: Blob, sample: boolean) {
+// The example opens at once, with what the same two models said about it before. live runs them again here.
+async function read(file: Blob, sample: boolean, live = !sample) {
   isExample = sample;
   let photo: ImageBitmap;
   const small = async () => { // phone photos are huge. 1280 pixels is plenty.
@@ -148,6 +150,18 @@ async function read(file: Blob, sample: boolean) {
   } catch { step("start"); note.textContent = "This file isn't a photo the browser can open."; return; }
   showing = null;
   stage.replaceChildren(img);
+  const show = (r: { wood: number; width: number }, found: Found | null) => {
+    const k = img.naturalWidth / r.width;
+    showing = { found, k };
+    if (sample) known.value = say.show(SAMPLE.mm, false, ask!.units);
+    byId("photo-made-up").hidden = !sample;
+    byId("photo-saved").hidden = live;
+    draw(img, found, k, sample ? SAMPLE.ends : null);
+    verdict(r, found);
+    step("done");
+    gap();
+  };
+  if (!live) return show(saved, saved.found as Found);
   step("busy");
   bar.value = 0;
   byId("photo-busy").textContent = "Loading the models…";
@@ -158,15 +172,8 @@ async function read(file: Blob, sample: boolean) {
     else if (r.type === "reading") { bar.removeAttribute("value"); byId("photo-busy").textContent = "Looking at your photo, on this device…"; }
     else if (r.type === "failed") fail(r.why);
     else {
-      const found = findJoists(r.depth, r.width, r.height), k = img.naturalWidth / r.width;
-      showing = { found, k };
-      if (sample) known.value = say.show(SAMPLE.mm, false, ask!.units);
-      byId("photo-made-up").hidden = !sample;
-      draw(img, found, k, sample ? SAMPLE.ends : null);
-      verdict(r, found);
-      step("done");
+      show(r, findJoists(r.depth, r.width, r.height));
       dialog.dataset.ms = String(Math.round(r.ms));
-      gap();
     }
   };
   worker.postMessage(photo, [photo]);
@@ -180,7 +187,9 @@ function fail(why: "network" | "device") {
 
 byId("photo-pick").addEventListener("click", () => picker.click());
 byId("photo-again").addEventListener("click", () => { showing = null; step("start"); });
-byId("photo-sample").addEventListener("click", async () => read(await (await fetch(example)).blob(), true));
+const sample = async (live: boolean) => read(await (await fetch(example)).blob(), true, live);
+byId("photo-sample").addEventListener("click", () => void sample(false));
+byId("photo-live").addEventListener("click", () => void sample(true));
 picker.addEventListener("change", () => { const f = picker.files?.[0]; picker.value = ""; note.textContent = ""; if (f) void read(f, false); });
 known.addEventListener("input", gap);
 byId("photo-card").addEventListener("click", () => { known.value = say.show(CARD, false, ask!.units); gap(); });

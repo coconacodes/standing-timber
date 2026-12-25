@@ -61,7 +61,7 @@ The New York page was built from 19 December 2026 and entered in Arbiter Hacks V
 
 ## How the AI works
 
-The models run inside the browser with [ONNX Runtime Web](https://onnxruntime.ai). **The photo never leaves the device.** They load only when someone asks for them, about 115 MB the first time. Each file is pinned to one version and checked against its SHA-256 before it runs.
+The models run inside the browser with [ONNX Runtime Web](https://onnxruntime.ai). **The photo never leaves the device.** They load only when someone asks for them, about 115 MB the first time. The example photo opens at once with a saved result from the same models, and says so. "Run the AI here" repeats it live. Each file is pinned to one version and checked against its SHA-256 before it runs.
 
 | Step | What does it | Result |
 |---|---|---|
