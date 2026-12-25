@@ -180,6 +180,7 @@ function mark() {
 let turn = 0, answer: ((r: Extract<Seen, { type: "seen" }>) => void) | null = null;
 function startFinder(): Worker {
   const w = new Worker(new URL("./joists.worker.ts", import.meta.url), { type: "module" });
+  let loaded = false;
   const fail = (why: "network" | "device") => {
     w.terminate();
     if (finder === w) finder = null;
@@ -190,7 +191,8 @@ function startFinder(): Worker {
   w.onerror = () => fail("device");
   w.onmessage = ({ data: r }: MessageEvent<Seen>) => {
     if (r.type === "failed") fail(r.why);
-    else if (r.type === "ready") byId("photo-busy").textContent = "Looking for joists, on this device…";
+    else if (r.type === "loading") { const tell = `Loading the AI, ${Math.floor(r.share * 100)}%. Only the first time.`; byId("photo-busy").textContent = tell; if (!loaded) byId("photo-live").textContent = tell; }
+    else if (r.type === "ready") { loaded = true; byId("photo-busy").textContent = "Looking for joists, on this device…"; }
     else if (r.id === turn) answer?.(r);
   };
   return w;
@@ -258,7 +260,7 @@ async function openCamera() {
   if (!dialog.open) return stopCamera();
   const mine = stream, W = video.videoWidth, H = video.videoHeight, svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "photo-marks live" }), says = byId("photo-live");
   stage.replaceChildren(video, svg);
-  says.textContent = "Starting…";
+  if (!/^Loading/.test(says.textContent ?? "")) says.textContent = "Starting…";
   step("live");
   const next = async () => {
     if (stream !== mine) return;

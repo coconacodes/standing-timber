@@ -273,6 +273,17 @@ test("the two calipers never lie on top of each other when marking by hand", asy
   await expect(page.locator("#photo-out")).toHaveText(/^Gap about \d+ mm/);
 });
 
+test("a download that stands still is asked for again", async ({ page }) => {
+  await world(page);
+  let asked = 0;
+  await page.route("**/*.onnx", (r) => (++asked === 1 ? undefined : r.continue())); // the first one never answers
+  await page.goto("/");
+  await page.click("#open-photo"); await page.click("#photo-sample");
+  await expect(page.locator("#photo-busy")).toContainText(/Loading the AI, \d+%/);
+  await expect(page.locator("#photo-found")).toContainText("joists marked", { timeout: 20_000 });
+  expect(asked).toBe(2);
+});
+
 test("if the model can't load, the photo is still there to mark by hand", async ({ page }) => {
   await world(page);
   await page.route("**/*.onnx", (r) => r.fulfill({ status: 503, body: "" }));
