@@ -352,7 +352,7 @@ function render() {
       if (got.apart) { byId<HTMLInputElement>("m-apart").value = say.show(got.apart, false, units); change({ apart: Math.round(got.apart), wood: true, photo: got.by ?? "ai" }); toast("Gap filled in from your photo"); }
       else { change({ wood: true }); toast("Marked as wood"); }
     } }) }, icon(), "Photograph the ceiling"),
-    h("p", { class: "hint" }, "AI on your own device checks for wood and measures the gap between joists. Or say what you see:"),
+    h("p", { class: "hint" }, "Our AI finds the joists and works out the gap, on your own device. Or say what you see:"),
     h("div", { class: "pick", role: "group", "aria-label": "Are its floors wood?" }, ...([["Yes", true], ["No", false], ["Not sure", null]] as const).map(([name, wood]) =>
       h("button", { type: "button", class: "button", id: `wood-${wood}`, click: () => {
         change({ wood, ...(wood === null ? { wide: null, deep: null, apart: null } : {}) });

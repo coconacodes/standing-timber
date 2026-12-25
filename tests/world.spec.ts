@@ -149,19 +149,18 @@ test("a demolition permit opens its building, and a missing city is named", asyn
   await expect(page.locator('label[for="m-wide"]')).toHaveText("Width (in)"); // an American address
 });
 
-test("the example photo opens at once, says it is a saved result, and downloads no model", async ({ page }) => {
+test("our own model reads the example photo on the device, and the big one waits until asked", async ({ page }) => {
   const asked: string[] = [];
   page.on("request", (r) => { if (/huggingface|hf\.co|look\.worker/.test(r.url())) asked.push(r.url()); });
   await world(page);
   await page.goto("/");
   await page.click("#open-photo"); await page.click("#photo-sample");
-  await expect(page.locator("#photo-saved")).toContainText("Saved result from the same two models");
-  await expect(page.locator("#photo-out")).toHaveText("Gap about 370 mm. Likely 300 mm to 430 mm.");
-  await expect(page.locator(".joist-mark")).toHaveCount(8);
+  await expect(page.locator("#photo-found")).toContainText("joists marked", { timeout: 20_000 });
+  expect(await page.locator(".joist-mark").count()).toBeGreaterThanOrEqual(4);
+  await expect(page.locator("#photo-out")).toHaveText(/^Gap about \d+ mm/);
   await expect(page.locator(".depth")).toBeHidden();
   await page.click("text=AI view");
   await expect(page.locator(".depth")).toBeVisible();
-  expect(await page.locator(".depth").evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(300);
   expect(asked).toEqual([]);
 });
 
@@ -170,6 +169,7 @@ test("on a phone the photo screen fits, down to its main button", async ({ page 
   await world(page);
   await page.goto("/");
   await page.click("#open-photo"); await page.click("#photo-sample");
+  await expect(page.locator("#photo-found")).toContainText("joists marked", { timeout: 20_000 });
   for (const way of ["ai", "hand"]) {
     if (way === "hand") await page.click("#photo-hand");
     await expect(page.locator("#photo-use")).toBeInViewport({ ratio: 1 });
@@ -179,7 +179,7 @@ test("on a phone the photo screen fits, down to its main button", async ({ page 
 
 test("a photo can be marked by hand, with no model at all", async ({ page }) => {
   await world(page);
-  await page.route("**/look.worker*", (r) => r.fulfill({ contentType: "text/javascript", body: "self.onmessage = () => {};" })); // a model that never arrives
+  await page.route("**/joists.worker*", (r) => r.fulfill({ contentType: "text/javascript", body: "self.onmessage = () => {};" })); // a model that never arrives
   await page.goto("/");
   await find(page);
   await page.click("#open-photo");
@@ -206,16 +206,15 @@ test("a photo can be marked by hand, with no model at all", async ({ page }) => 
 
 test("a photo fills in the gap only when the person says so", async ({ page }) => {
   await world(page);
-  // Stands in for the two models: a ceiling with joists 60 pixels apart in a picture 518 wide.
-  await page.route("**/look.worker*", (r) => r.fulfill({ contentType: "text/javascript", body: `self.onmessage = () => {
-    const w = 518, h = 350, depth = Float32Array.from({ length: w * h }, (_, i) => ((i % w) % 60 < 20 ? 1 : 0));
-    self.postMessage({ type: "seen", wood: 0.9, names: [], depth, width: w, height: h, ms: 1 }); };` }));
+  // Stands in for the model: a ceiling with joists 60 pixels apart in a picture 518 wide.
+  await page.route("**/joists.worker*", (r) => r.fulfill({ contentType: "text/javascript", body: `self.onmessage = ({ data }) => {
+    const joists = [0, 1, 2, 3, 4, 5, 6].map((n) => ({ ends: [[79 + 60 * n, 0], [79 + 60 * n, 350]], wide: 20, n }));
+    self.postMessage({ type: "seen", id: data.id, found: { joists, place: [1 / 60, 0, -79 / 60, 0, 0] }, map: new Float32Array(518 * 350), width: 518, height: 350, ms: 1 }); };` }));
   await page.goto("/");
   await find(page);
   await page.click("#open-photo");
   const png = await page.evaluate(() => { const c = document.createElement("canvas"); c.width = 518; c.height = 350; c.getContext("2d")!.fillRect(0, 0, 518, 350); return c.toDataURL(); });
   await page.setInputFiles("#photo-file", { name: "ceiling.png", mimeType: "image/png", buffer: Buffer.from(png.split(",")[1]!, "base64") });
-  await expect(page.locator("#photo-wood")).toHaveText("Looks like wood (90% sure).");
   await expect(page.locator(".joist-mark").first()).toBeVisible();
   await expect(page.locator("#photo-use")).toBeDisabled(); // no size given yet
   await page.fill("#photo-known", "130");
@@ -257,3 +256,12 @@ for (const [name, width, height] of [["phone", 390, 800], ["tablet", 768, 1024]]
     await page.fill("#m-wide", "50");
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
   });
+
+test("if the model can't load, the photo is still there to mark by hand", async ({ page }) => {
+  await world(page);
+  await page.route("**/*.onnx", (r) => r.fulfill({ status: 503, body: "" }));
+  await page.goto("/");
+  await page.click("#open-photo"); await page.click("#photo-sample");
+  await expect(page.locator("#hand-note")).toContainText("mark this one yourself");
+  await expect(page.locator(".known-end.wide").first()).toBeVisible();
+});

@@ -13,7 +13,7 @@ Standing Timber has two pages.
 
 1. Search an address, share where you are, or pick a building from the latest demolition permits in Chicago, Seattle, Austin and Vancouver. A building that isn't on the map can be drawn from its length and width.
 2. Tap the right outline on the map. The building stands among its real neighbours.
-3. Photograph the ceiling. Two AI models on your own device say whether it looks like wood, mark the joists, and work out the gap between them. You check the marks, and nothing changes until you press a button. "AI view" shows the depth picture it read. If it finds nothing or gets it wrong, mark the joists yourself. That needs no download.
+3. Point the camera at the ceiling. Our own small AI model outlines the joists live, on your device. Lay a caliper across one joist or a bank card, and it works out the gap. You check the marks, and nothing changes until you press a button. "AI view" shows what the model sees. If it finds nothing or gets it wrong, mark the joists yourself.
 4. Measure one joist's width and depth with a tape. The range shrinks with each number, and the page lays joists over the building's real shape. Until someone has looked, it promises nothing and says "up to".
 5. Get the likely lengths and how many of each, ask "how many pieces at least this long?", and download the list.
 6. Find carpenters, joiners, sawmills and reuse shops nearby, then pass the survey on as a link, a message or a printed poster with a QR code. The link holds the whole survey, so the next person can carry on measuring. No server keeps it.
@@ -57,29 +57,44 @@ npm test
 
 ## Where it has been entered
 
-The New York page was built from 19 December 2026 and entered in Arbiter Hacks V1. That version is on the `main` branch. The worldwide page and the AI photo reader are new, and live on this `anywhere` branch.
+The New York page was built from 19 December 2026 and entered in Arbiter Hacks V1. That version is on the `main` branch. The worldwide page, the joist model and the photo reader are new, and live on this `anywhere` branch.
 
 ## How the AI works
 
-The models run inside the browser with [ONNX Runtime Web](https://onnxruntime.ai). **The photo never leaves the device.** They load only when someone asks for them, about 115 MB the first time. The example photo opens at once with a saved result from the same models, and says so. "Run the AI here" repeats it live. Each file is pinned to one version and checked against its SHA-256 before it runs.
+Everything runs inside the browser with [ONNX Runtime Web](https://onnxruntime.ai). **The picture never leaves the device.**
 
-| Step | What does it | Result |
-|---|---|---|
-| Is it wood? | [CLIP ViT-B/16](https://huggingface.co/Xenova/clip-vit-base-patch16) compares the photo with 14 descriptions, such as "exposed wooden joists" and "a concrete ceiling" | A suggestion with its share |
-| Where are the joists? | [Depth Anything V2 Small](https://huggingface.co/onnx-community/depth-anything-v2-small) estimates how near each point is. Joists stand nearer than the boards above them. | A depth picture |
-| How far apart? | Our own code ([joists.ts](src/world/joists.ts)) looks for an even row of raised stripes, in every direction, that runs on across the picture | Joists marked on the photo |
-| How big is that? | The person lays a line over one joist or a bank card | The gap, give or take 18% |
-
-What we measured, with one person judging the photos:
-
-| Test | Result |
+| Step | What does it |
 |---|---|
-| Wood or not, 28 open-licence photos not used to choose the descriptions (5 more were drawings or unclear) | Said wood for 17 of 22 that show wood, and for 1 of 6 that don't |
-| Gap, 3 real photos marked by hand | Within 6% |
-| Gap, 40 ceilings we drew at known sizes | Joists found in 21. Of those, half were within 7%, nine in ten within 17%, and the worst was 31% off |
-| Joist width | Two to four times too wide, so **the page never uses it** and asks for a tape |
+| Which pixels are joists? | **Our own model** ([joists.onnx](src/world/joists.onnx), 4 MB, a million weights) marks the underside of every joist |
+| Do they make a row? | Our own code ([row.ts](src/world/row.ts)) fits a line to each joist, joins the pieces behind pipes, and solves the perspective of the whole row, so the gap is right even when the camera is tilted |
+| How big is that? | The person lays a caliper over one joist or a bank card |
+| Is it wood? Only if someone asks | [CLIP ViT-B/16](https://huggingface.co/Xenova/clip-vit-base-patch16), a pretrained model of 87 MB, compares the photo with 14 descriptions, such as "exposed wooden joists" and "a concrete ceiling". It is pinned to one version and checked against its SHA-256 before it runs |
 
-So the AI only suggests. A gap from a photo keeps an 18% margin on each side, and the message and the poster say that a model read it. A tape always replaces it. The models cannot tell the species, strength or condition of wood, and they were not trained on buildings about to come down.
+### How we trained it
+
+There is no public set of ceiling photos with the joists marked, so we drew one. [draw.mjs](train/draw.mjs) builds ceilings in three.js and saves each picture with the exact place of every joist. It varies the wood, boards, light, tilt, main beams, columns, pipes, lamps, carving and painted patterns, and it draws rooms with no joists too.
+
+The model starts from MobileNetV3-Small, which has already learned from everyday photos, with a small decoder on top. [train.py](train/train.py) taught it joists on about 16,000 drawn ceilings, on one laptop graphics card. No real photo was used for training.
+
+Our first version used a pretrained depth model and hand-written rules. We kept the new one only because it did better on the same tests:
+
+| Test | First version | Our model |
+|---|---|---|
+| Real photos with a row of joists: row found | 9 of 15 | 9 of 15 |
+| Real photos without one: marked by mistake | 5 of 67 | **0 of 67** |
+| 144 drawn ceilings the model had not seen: row found | 78 | **126** |
+| Those gaps, within 18% of the true one | 52 of 78 | **113 of 126** |
+| Download | 27 MB | **4 MB** |
+
+What these numbers hide:
+
+- One person judged the photos, and left out those that could be read either way.
+- We looked at 68 of the 82 photos while improving the row finder, and set its cut-off on them. The other 14 were kept back and tested once. They had only two rows of joists. The model missed both, and marked none of the 12 others.
+- The gaps were checked on drawn ceilings, because no real one with known sizes was at hand.
+
+The wood check said wood for 17 of 22 photos that show wood, and for 1 of 6 that don't.
+
+So the AI only suggests. A gap from a photo keeps an 18% margin on each side, and the message and the poster say that a model read it. A tape always replaces it. The AI cannot tell the species, strength or condition of wood.
 
 ## How the worldwide count works
 
@@ -148,7 +163,7 @@ None of these is in New York City. The Ithaca figures were turned from tonnes in
 
 The New York page asks the filings for 13 columns only, and none holds a name, an email or a description. It calls no host but `data.cityofnewyork.us` and `geosearch.planninglabs.nyc`. Neither page has cookies or tracking, and neither contacts anyone.
 
-The worldwide page sends what you search for, or your position if you share it, to Photon, Overpass and OpenFreeMap. These are free community services with no promise to be up, so there is a second source for the outlines. The AI models come from Hugging Face, which sees that a browser asked for them but never sees a photo. It asks the four cities only for a permit number, date, address and position. A shared link holds the address and the measurements, so anyone with the link can read them. A phone number or email typed for a poster stays on the poster.
+The worldwide page sends what you search for, or your position if you share it, to Photon, Overpass and OpenFreeMap. These are free community services with no promise to be up, so there is a second source for the outlines. The joist model comes with the page. The optional wood check comes from Hugging Face, which sees that a browser asked for it but never sees a photo. It asks the four cities only for a permit number, date, address and position. A shared link holds the address and the measurements, so anyone with the link can read them. A phone number or email typed for a poster stays on the poster.
 
 If the city's site does not answer, the page shows a saved copy under a banner with its date.
 

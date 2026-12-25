@@ -18,7 +18,7 @@
 ## The AI models
 
 - **CLIP ViT-B/16** by OpenAI, MIT licence, converted by Xenova
-- **Depth Anything V2 Small** by Lihe Yang and others, Apache License 2.0, converted by the ONNX community
+- **The joist model** is our own. It starts from **MobileNetV3-Small** as published by torchvision (BSD 3-Clause), taught on ImageNet
 - **ONNX Runtime Web** by Microsoft, MIT licence
 - **City of Chicago, City of Seattle, City of Austin and City of Vancouver**: demolition permits
 

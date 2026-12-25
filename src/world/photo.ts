@@ -1,8 +1,7 @@
 import { byId, h } from "../ui/dom";
 import example from "./example-ceiling.jpg";
-import exampleDepth from "./example-depth.jpg";
-import saved from "./example-reading.json";
-import { findJoists, gapAt, type Found } from "./joists";
+import { gapAt, type Point, type Row } from "./row";
+import type { Look, Seen } from "./joists.worker";
 import type { Reply } from "./look.worker";
 import { LOOSE } from "./survey";
 import * as say from "./units";
@@ -10,20 +9,20 @@ import * as say from "./units";
 const CARD = 85.6; // mm, the long side of every bank card (ISO/IEC 7810)
 // The two edges of one joist in the example photo, as shares of its sides. Nobody measured it: the size is made up.
 const SAMPLE = { mm: 140, ends: [[0.581, 0.192], [0.572, 0.224]] as [[number, number], [number, number]] };
-const NEAR = [233, 184, 114], FAR = [14, 42, 31]; // the AI view: near things are wood-coloured, far things dark
+const NEAR = [233, 184, 114], FAR = [14, 42, 31]; // the AI view: joists are wood-coloured, the rest is dark
 const NS = "http://www.w3.org/2000/svg";
 
 type Ask = { wide: number | null; units: say.Units; example: boolean; // the open building is the example, so the example photo may fill it in
   use(got: { apart?: number; wood?: true; by?: "ai" | "hand" }): void };
-let ask: Ask | null = null, worker: Worker | null = null, url = "", showing: { found: Found | null; k: number } | null = null, isExample = false;
+let ask: Ask | null = null, finder: Worker | null = null, judge: Worker | null = null, url = "", showing: { found: Row | null; k: number } | null = null, isExample = false;
 let set = { white: false, gold: false }; // the person has moved it. Where it starts is only a guess.
 let byHand = false, span: Line = [[0, 0], [0, 0]]; // the gap as a person marked it
 let ends: Line = [[0, 0], [0, 0]]; // the two ends of the known length, in photo pixels
 
 const dialog = byId<HTMLDialogElement>("photo"), stage = byId("photo-stage"), note = byId("photo-note"), picker = byId<HTMLInputElement>("photo-file");
-const known = byId<HTMLInputElement>("photo-known"), bar = byId<HTMLProgressElement>("photo-bar"), out = byId("photo-out");
+const known = byId<HTMLInputElement>("photo-known"), bar = byId<HTMLProgressElement>("wood-bar"), out = byId("photo-out");
 
-const step = (name: "start" | "busy" | "done") => { dialog.dataset.step = name; };
+const step = (name: "start" | "live" | "busy" | "done") => { dialog.dataset.step = name; };
 
 export function openPhoto(next: Ask) {
   ask = next;
@@ -32,17 +31,13 @@ export function openPhoto(next: Ask) {
   if (!showing) step("start");
   gap();
   dialog.showModal();
+  finder ??= startFinder(); // small enough to load now, so the first photo is quick
 }
 
-// Where the white line sits, measured along the line across the joists.
-function along(): number {
-  const { found, k } = showing!, img = stage.querySelector("img")!, x = (ends[0][0] + ends[1][0]) / 2 - img.naturalWidth / 2, y = (ends[0][1] + ends[1][1]) / 2 - img.naturalHeight / 2;
-  return (x * Math.cos(found!.angle) + y * Math.sin(found!.angle)) / k;
-}
 function gap(): number | null {
   const found = showing?.found, mm = ask && say.read(known.value, false, ask.units);
   const long = Math.hypot(ends[0][0] - ends[1][0], ends[0][1] - ends[1][1]);
-  const wide = byHand ? Math.hypot(span[0][0] - span[1][0], span[0][1] - span[1][1]) : found ? gapAt(found, along()) * showing!.k : 0;
+  const wide = byHand ? Math.hypot(span[0][0] - span[1][0], span[0][1] - span[1][1]) : found ? gapAt(found, (ends[0][0] + ends[1][0]) / 2 / showing!.k, (ends[0][1] + ends[1][1]) / 2 / showing!.k) * showing!.k : 0;
   const ready = set.white && (set.gold || !byHand), apart = ready && wide && mm && mm >= 5 && long > 2 ? (wide * mm) / long : null;
   const even = (mm: number) => (u === "metric" ? Math.round(mm / 10) * 10 : mm), u = ask?.units ?? "metric";
   const good = apart !== null && apart >= 150 && apart <= 3000;
@@ -61,17 +56,15 @@ const el = (tag: string, props: Record<string, string | number>) => {
 
 // The photo with the joists the model found, and a line the person lays over something they know the size of.
 const closeUp = h("div", { class: "close-up", "aria-hidden": "true" });
-// What the depth model saw, as a picture.
-function depthPicture(r: { depth: Float32Array; width: number; height: number }): string {
+// What the model saw, as a picture.
+function mapPicture(r: { map: Float32Array; width: number; height: number }): string {
   const c = h("canvas", { width: r.width, height: r.height }), g = c.getContext("2d")!, px = g.createImageData(r.width, r.height);
-  let low = Infinity, high = -Infinity;
-  for (const d of r.depth) { low = Math.min(low, d); high = Math.max(high, d); }
-  r.depth.forEach((d, i) => { const t = (d - low) / (high - low || 1); for (let j = 0; j < 3; j++) px.data[i * 4 + j] = FAR[j]! + (NEAR[j]! - FAR[j]!) * t; px.data[i * 4 + 3] = 255; });
+  r.map.forEach((t, i) => { for (let j = 0; j < 3; j++) px.data[i * 4 + j] = FAR[j]! + (NEAR[j]! - FAR[j]!) * t; px.data[i * 4 + 3] = 255; });
   g.putImageData(px, 0, 0);
   return c.toDataURL("image/jpeg", 0.85);
 }
 function addView(src: string) {
-  const view = h("img", { src, class: "depth", alt: "The depth picture. Brighter parts are nearer to the camera." });
+  const view = h("img", { src, class: "depth", alt: "What the model sees. The bright parts are what it takes for joists." });
   view.hidden = true;
   const button = h("button", { type: "button", class: "ai-view", "aria-pressed": "false", click: () => { view.hidden = !view.hidden; button.setAttribute("aria-pressed", String(!view.hidden)); button.textContent = view.hidden ? "AI view" : "Photo"; } }, "AI view");
   stage.querySelector("img")!.after(view);
@@ -124,7 +117,20 @@ function caliper(photo: HTMLImageElement, svg: Element, line: Line, name: string
   place();
 }
 
-function draw(photo: HTMLImageElement, found: Found | null, k: number, sample: Line | null) {
+// An outline round each whole joist. It narrows with the gap, as the joist runs away from the camera.
+function marks(svg: Element, found: Row, k: number): SVGElement[] {
+  const list = found.joists.map(({ ends: [a, b], wide }) => {
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = -(b[1] - a[1]) / long, ny = (b[0] - a[0]) / long, middle = gapAt(found, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2);
+    const side = ([x, y]: Point, s: number) => { const half = (s * wide * Math.min(1.6, Math.max(0.4, gapAt(found, x, y) / middle))) / 2; return `${(x + nx * half) * k},${(y + ny * half) * k}`; };
+    return el("polygon", { points: [side(a, 1), side(b, 1), side(b, -1), side(a, -1)].join(" "), class: "joist-mark" }) as SVGElement;
+  });
+  const inside = el("svg", { width: "100%", height: "100%", class: "inside" }); // nothing is drawn past the photo's edge
+  inside.append(...list);
+  svg.append(inside);
+  return list;
+}
+
+function draw(photo: HTMLImageElement, found: Row | null, k: number, sample: Line | null) {
   const W = photo.naturalWidth, H = photo.naturalHeight, svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "photo-marks" });
   closeUp.hidden = true;
   stage.replaceChildren(photo, svg, closeUp);
@@ -133,17 +139,17 @@ function draw(photo: HTMLImageElement, found: Found | null, k: number, sample: L
   ends = [[W * 0.44, H * 0.36], [W * 0.56, H * 0.36]];
   span = [[W * 0.3, H * 0.6], [W * 0.7, H * 0.6]];
   if (found) {
-    const c = Math.cos(found.angle), s = Math.sin(found.angle), half = Math.min(W, H) * 0.11, shift = found.shift * k;
-    const at = (along: number, across: number): [number, number] => [W / 2 + along * k * c - across * s, H / 2 + along * k * s + across * c];
-    if (!byHand) found.stripes.forEach((st, i) => {
-      const p = [at(st.from, shift - half), at(st.to, shift - half), at(st.to, shift + half), at(st.from, shift + half)];
-      const e = el("polygon", { points: p.map((q) => q.join()).join(" "), class: "joist-mark" });
-      (e as SVGElement).style.animationDelay = `${i * 70}ms`;
-      svg.append(e);
-    });
-    const n = found.stripes.length >> 1, mid = found.stripes[n]!, last = found.stripes[n - 1]!;
-    ends = sample ? [[sample[0][0] * W, sample[0][1] * H], [sample[1][0] * W, sample[1][1] * H]] : [at(mid.from, shift), at(mid.to, shift)];
-    span = [at((last.from + last.to) / 2, shift + half * 1.5), at((mid.from + mid.to) / 2, shift + half * 1.5)];
+    if (!byHand) marks(svg, found, k).forEach((e, i) => { e.style.animationDelay = `${i * 70}ms`; });
+    // The calipers wait on the joist nearest the middle of the photo, at its nearest point.
+    const spot = ({ ends: [a, b] }: Row["joists"][number]) => {
+      const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.min(0.85, Math.max(0.15, ((W / 2 / k - a[0]) * dx + (H / 2 / k - a[1]) * dy) / (dx * dx + dy * dy)));
+      const way = (Math.abs(dy) > Math.abs(dx) ? -dy : dx) < 0 ? -1 : 1, long = Math.hypot(dx, dy) * way; // from left to right, or from top to bottom
+      return { x: a[0] + t * dx, y: a[1] + t * dy, nx: -dy / long, ny: dx / long };
+    };
+    const [j, at] = found.joists.map((j) => [j, spot(j)] as const).sort(([, p], [, q]) => Math.hypot(p.x - W / 2 / k, p.y - H / 2 / k) - Math.hypot(q.x - W / 2 / k, q.y - H / 2 / k))[0]!;
+    const off = (d: number): Point => [Math.min(W, Math.max(0, (at.x + at.nx * d) * k)), Math.min(H, Math.max(0, (at.y + at.ny * d) * k))], next = gapAt(found, at.x, at.y);
+    ends = sample ? [[sample[0][0] * W, sample[0][1] * H], [sample[1][0] * W, sample[1][1] * H]] : [off(-j.wide / 2), off(j.wide / 2)];
+    span = [off(0), off(next)];
   }
   if (byHand) caliper(photo, svg, span, "the gap", "wide");
   if (byHand || found) caliper(photo, svg, ends, "the known length", "");
@@ -153,30 +159,46 @@ function draw(photo: HTMLImageElement, found: Found | null, k: number, sample: L
 function mark() {
   const img = stage.querySelector("img");
   if (!img) return;
-  worker?.terminate(); worker = null; // a model still loading is no longer needed
+  turn++; // a reply still on its way is no longer wanted
   const { found, k } = showing ?? { found: null, k: 1 };
   byHand = true;
   showing = { found: null, k: 1 };
   step("done");
   dialog.dataset.by = "hand";
   if (isExample) known.value = "";
-  for (const id of ["photo-saved", "photo-made-up"]) byId(id).hidden = true;
+  byId("photo-made-up").hidden = true;
+  byId("hand-note").textContent = "";
   byId("photo-scale").hidden = byId("photo-use").hidden = false;
   draw(img, found, k, null);
 }
 
-function verdict(r: { wood: number }, found: Found | null) {
-  const share = `${Math.round(r.wood * 100)}%`, wood = r.wood >= 0.5;
-  byId("photo-wood").textContent = wood ? `Looks like wood (${share} sure).` : `Doesn't look like wood to the model (${share}). It misses some, so trust your eyes.`;
-  byId("photo-is-wood").hidden = isExample && !ask?.example;
-  byId("photo-found").textContent = found ? `${found.stripes.length} joists marked. Are the green boxes on joists?`
-    : "No even row of joists found. Stand right under them, point the camera straight up, and get four or more in the picture. Or mark it yourself.";
-  byId("photo-scale").hidden = !found;
-  byId("photo-use").hidden = !found;
+// ---- The joist finder
+
+let turn = 0, answer: ((r: Extract<Seen, { type: "seen" }>) => void) | null = null;
+function startFinder(): Worker {
+  const w = new Worker(new URL("./joists.worker.ts", import.meta.url), { type: "module" });
+  const fail = (why: "network" | "device") => {
+    w.terminate();
+    if (finder === w) finder = null;
+    if (dialog.dataset.step === "live") { stopCamera(); step("start"); }
+    if (dialog.dataset.step === "busy") { mark(); byId("hand-note").textContent = "The model didn't load, so mark this one yourself."; return; }
+    note.textContent = why === "network" ? "The model didn't load. Check the connection and try again." : "This device can't run the model. Choose a photo and mark it yourself.";
+  };
+  w.onerror = () => fail("device");
+  w.onmessage = ({ data: r }: MessageEvent<Seen>) => {
+    if (r.type === "failed") fail(r.why);
+    else if (r.type === "ready") byId("photo-busy").textContent = "Looking for joists, on this device…";
+    else if (r.id === turn) answer?.(r);
+  };
+  return w;
+}
+function look(photo: ImageBitmap, then: (r: Extract<Seen, { type: "seen" }>) => void) {
+  answer = then;
+  finder ??= startFinder();
+  finder.postMessage({ id: ++turn, photo } satisfies Look, [photo]);
 }
 
-// The example opens at once, with what the same two models said about it before. live runs them again here.
-async function read(file: Blob, sample: boolean, live = !sample) {
+async function read(file: Blob, sample: boolean) {
   isExample = sample;
   let photo: ImageBitmap;
   const small = async () => { // phone photos are huge. 1280 pixels is plenty.
@@ -199,47 +221,99 @@ async function read(file: Blob, sample: boolean, live = !sample) {
   } catch { step("start"); note.textContent = "This file isn't a photo the browser can open."; return; }
   showing = null; byHand = false; delete dialog.dataset.by;
   stage.replaceChildren(img);
-  const show = (r: { wood: number; width: number }, found: Found | null, depth: string) => {
-    const k = img.naturalWidth / r.width;
+  resetWood();
+  step("busy");
+  look(photo, (r) => {
+    const { found } = r, k = img.naturalWidth / r.width;
     showing = { found, k };
     if (sample) known.value = say.show(SAMPLE.mm, false, ask!.units);
-    byId("photo-made-up").hidden = !sample;
-    byId("photo-saved").hidden = live;
+    byId("photo-made-up").hidden = !sample || !found;
     draw(img, found, k, sample ? SAMPLE.ends : null);
-    addView(depth);
-    verdict(r, found);
+    addView(mapPicture(r));
+    byId("photo-found").textContent = found ? `${found.joists.length} joists marked. Are they all joists?`
+      : "No even row of joists found. Try again from right under them, with four or more in the picture. Or mark it yourself.";
+    byId("photo-scale").hidden = byId("photo-use").hidden = !found;
     step("done");
+    dialog.dataset.ms = String(Math.round(r.ms));
     gap();
+  });
+}
+
+// ---- The live camera: the same model, over and over, on what the camera sees
+
+let stream: MediaStream | null = null;
+const video = h("video", { playsinline: true, "aria-label": "The camera" });
+video.muted = true;
+function stopCamera() { stream?.getTracks().forEach((t) => t.stop()); stream = null; video.srcObject = null; turn++; }
+async function openCamera() {
+  note.textContent = "";
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment", width: { ideal: 1280 } } });
+    video.srcObject = stream;
+    await video.play();
+  } catch { stopCamera(); note.textContent = "The camera didn't open. Allow it in the browser, or choose a photo."; return; }
+  if (!dialog.open) return stopCamera();
+  const mine = stream, W = video.videoWidth, H = video.videoHeight, svg = el("svg", { viewBox: `0 0 ${W} ${H}`, class: "photo-marks live" }), says = byId("photo-live");
+  stage.replaceChildren(video, svg);
+  says.textContent = "Starting…";
+  step("live");
+  const next = async () => {
+    if (stream !== mine) return;
+    look(await createImageBitmap(video), (r) => {
+      if (stream !== mine) return;
+      svg.replaceChildren();
+      if (r.found) marks(svg, r.found, W / r.width);
+      says.textContent = r.found ? `${r.found.joists.length} joists. Hold still and take the photo.` : "Point it straight up at the joists.";
+      setTimeout(() => void next(), Math.max(80, r.ms)); // rest as long as it worked, so the phone stays cool
+    });
   };
-  if (!live) return show(saved, saved.found as Found, exampleDepth);
-  step("busy");
-  bar.value = 0;
-  byId("photo-busy").textContent = "Loading the models…";
-  worker ??= new Worker(new URL("./look.worker.ts", import.meta.url), { type: "module" });
-  worker.onerror = () => fail("device");
-  worker.onmessage = ({ data: r }: MessageEvent<Reply>) => {
-    if (r.type === "progress") { bar.value = r.share; byId("photo-busy").textContent = r.share < 1 ? `Loading the models, ${Math.floor(r.share * 100)}%. Only the first time.` : "Starting the models…"; }
-    else if (r.type === "reading") { bar.removeAttribute("value"); byId("photo-busy").textContent = "Looking at your photo, on this device…"; }
-    else if (r.type === "failed") fail(r.why);
+  void next();
+}
+async function takePhoto() {
+  const c = h("canvas", { width: video.videoWidth, height: video.videoHeight });
+  c.getContext("2d")!.drawImage(video, 0, 0);
+  stopCamera();
+  const shot = await new Promise<Blob | null>((ok) => c.toBlob(ok, "image/jpeg", 0.92));
+  if (shot) await read(shot, false);
+}
+
+// ---- Is it wood? A second model, only when someone asks
+
+function resetWood() { byId("photo-wood").textContent = ""; byId("wood-ask").hidden = false; bar.hidden = byId("photo-is-wood").hidden = true; }
+async function askWood() {
+  const img = stage.querySelector("img"), tell = byId("photo-wood");
+  if (!img) return;
+  byId("wood-ask").hidden = true; bar.hidden = false; bar.value = 0;
+  tell.textContent = "Loading the second model…";
+  const src = img.src, still = () => stage.querySelector("img")?.src === src;
+  const fail = (why: "network" | "device") => { judge?.terminate(); judge = null; if (still()) { resetWood(); tell.textContent = why === "network" ? "It didn't load. Check the connection." : "This device can't run it. Trust your eyes."; } };
+  judge ??= new Worker(new URL("./look.worker.ts", import.meta.url), { type: "module" });
+  judge.onerror = () => fail("device");
+  judge.onmessage = ({ data: r }: MessageEvent<Reply>) => {
+    if (r.type === "failed") return fail(r.why);
+    if (!still()) return;
+    if (r.type === "progress") { bar.value = r.share; tell.textContent = r.share < 1 ? `Loading the second model, ${Math.floor(r.share * 100)}%.` : "Starting it…"; }
+    else if (r.type === "reading") { bar.removeAttribute("value"); tell.textContent = "Looking, on this device…"; }
     else {
-      show(r, findJoists(r.depth, r.width, r.height), depthPicture(r));
-      dialog.dataset.ms = String(Math.round(r.ms));
+      const share = `${Math.round(r.wood * 100)}%`;
+      bar.hidden = true;
+      tell.textContent = r.wood >= 0.5 ? `Looks like wood (${share} sure).` : `Doesn't look like wood to the model (${share}). It misses some, so trust your eyes.`;
+      byId("photo-is-wood").hidden = isExample && !ask?.example;
     }
   };
-  worker.postMessage(photo, [photo]);
-}
-function fail(why: "network" | "device") {
-  worker?.terminate();
-  worker = null;
-  step("start");
-  note.textContent = why === "network" ? "The model didn't load. Check the connection and try again." : "This device can't run the model. Measuring by tape works just as well.";
+  const photo = await createImageBitmap(img);
+  judge.postMessage(photo, [photo]);
 }
 
 byId("photo-pick").addEventListener("click", () => picker.click());
 byId("photo-again").addEventListener("click", () => { showing = null; step("start"); });
-const sample = async (live: boolean) => read(await (await fetch(example)).blob(), true, live);
-byId("photo-sample").addEventListener("click", () => void sample(false));
-byId("photo-live").addEventListener("click", () => void sample(true));
+byId("photo-sample").addEventListener("click", async () => { note.textContent = ""; await read(await (await fetch(example)).blob(), true); });
+byId("photo-camera").hidden = !navigator.mediaDevices?.getUserMedia;
+byId("photo-camera").addEventListener("click", () => void openCamera());
+byId("photo-take").addEventListener("click", () => void takePhoto());
+byId("photo-stop").addEventListener("click", () => { stopCamera(); step("start"); });
+byId("wood-ask").addEventListener("click", () => void askWood());
+dialog.addEventListener("close", () => { if (stream) { stopCamera(); step("start"); } });
 picker.addEventListener("change", () => { const f = picker.files?.[0]; picker.value = ""; note.textContent = ""; if (f) void read(f, false); });
 known.addEventListener("input", gap);
 byId("photo-card").addEventListener("click", () => { known.value = say.show(CARD, false, ask!.units); gap(); });

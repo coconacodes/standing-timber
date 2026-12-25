@@ -1,9 +1,9 @@
 import { PbfWriter } from "pbf";
 import { describe, expect, it } from "vitest";
 import { CITIES } from "../src/world/cities";
-import { findJoists, gapAt } from "../src/world/joists";
 import { outlines, takers, type Element, type Place } from "../src/world/map";
 import { pack, unpack, type Passport } from "../src/world/passport";
+import { findRow, gapAt } from "../src/world/row";
 import { area, away, inside, rows, settle, simplify, square, toMetres, type Ring } from "../src/world/shape";
 import { LOOSE, pieces, work, type Survey } from "../src/world/survey";
 import { readTile } from "../src/world/tiles";
@@ -90,30 +90,41 @@ describe("the joists", () => {
 });
 
 describe("the photo", () => {
-  // A ceiling as the depth model would see it: joists of one width, a slope, and a little noise.
-  const ceiling = (gap: number, wide: number, turn: number, noise = 0.02, w = 518, h = 350) => {
-    let seed = 3;
-    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, c = Math.cos(turn), s = Math.sin(turn);
-    return { w, h, map: Float32Array.from({ length: w * h }, (_, i) => {
-      const x = (i % w) - w / 2, y = Math.floor(i / w) - h / 2, at = ((((x * c + y * s) % gap) + gap) % gap);
-      return 5 + x * 0.004 + y * 0.002 + (at < wide ? 1 : 0) + rnd() * noise;
-    }) };
-  };
+  // The map our model should give for a row of joists. place says which joist lies at a pixel: whole numbers are the middles.
+  const W = 320, H = 240;
+  const ceiling = (place: (x: number, y: number) => number, share = 0.3, sure = 0.95, hide = (_x: number, _y: number) => false) =>
+    Float32Array.from({ length: W * H }, (_, i) => { const x = i % W, y = Math.floor(i / W), n = place(x, y); return Number.isFinite(n) && Math.abs(n - Math.round(n)) < share / 2 && !hide(x, y) ? sure : 0.03; });
+  const tilted = (x: number, y: number) => { const X = (x - 160) / 320, Y = (y - 120) / 320, under = 1 + 0.9 * X + 0.7 * Y; return under > 0.35 ? (6 * X + 1.5 * Y) / under : NaN; };
+  // The true gap in pixels, straight across the joists, by stepping a little and looking.
+  const truth = (f: (x: number, y: number) => number, x: number, y: number) => 1 / Math.hypot((f(x + 0.01, y) - f(x - 0.01, y)) / 0.02, (f(x, y + 0.01) - f(x, y - 0.01)) / 0.02);
   it("finds the gap, whichever way the joists run", () => {
-    for (const turn of [0, 0.5, 1.2, 2.2, 3]) for (const gap of [45, 70]) {
-      const { map, w, h } = ceiling(gap, gap * 0.35, turn), f = findJoists(map, w, h);
+    for (const turn of [0, 0.5, 1.2, 2.2, 3]) for (const gap of [25, 45, 70]) {
+      const f = findRow(ceiling((x, y) => ((x - 160) * Math.cos(turn) + (y - 120) * Math.sin(turn)) / gap), W, H);
       expect(f).not.toBeNull();
-      expect(Math.abs(f!.gap / gap - 1)).toBeLessThan(0.05);
+      expect(Math.abs(gapAt(f!, 160, 120) / gap - 1)).toBeLessThan(0.04);
     }
   });
-  it("finds nothing in a plain ceiling or in noise", () => {
-    for (const noise of [0, 0.02, 1]) { const { map, w, h } = ceiling(50, 0, 0, noise); expect(findJoists(map, w, h)).toBeNull(); }
+  it("reads the right gap at every spot when the camera is tilted, even behind a pipe", () => {
+    const pipe = (x: number, y: number) => Math.abs(y - 100 - x * 0.2) < 7;
+    for (const hide of [undefined, pipe]) {
+      const f = findRow(ceiling(tilted, 0.3, 0.95, hide), W, H)!;
+      expect(f.joists.length).toBeGreaterThanOrEqual(4);
+      for (const [x, y] of [[80, 120], [160, 60], [160, 120], [240, 180]] as const) expect(Math.abs(gapAt(f, x, y) / truth(tilted, x, y) - 1)).toBeLessThan(0.08);
+    }
   });
-  it("reads the gap where the known length is, not on average", () => {
-    const f = { angle: 0, shift: 0, width: 10, gap: 60, even: 1, stripes: [0, 40, 90, 150, 220].map((x) => ({ from: x - 5, to: x + 5 })) };
-    expect(Math.abs(gapAt(f, 20) / 40 - 1)).toBeLessThan(0.05);
-    expect(Math.abs(gapAt(f, 185) / 70 - 1)).toBeLessThan(0.05);
-    expect(gapAt(f, 9999)).toBeLessThanOrEqual(70);
+  it("keeps its count when one joist is hidden", () => {
+    const f = findRow(ceiling((x) => (x - 160) / 45, 0.3, 0.95, (x) => Math.abs(x - 205) < 15), W, H)!;
+    expect(Math.abs(gapAt(f, 160, 120) / 45 - 1)).toBeLessThan(0.04);
+  });
+  it("finds nothing where there is no even row, or where the model isn't sure", () => {
+    let seed = 3;
+    const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    expect(findRow(new Float32Array(W * H), W, H)).toBeNull();
+    expect(findRow(new Float32Array(W * H).fill(1), W, H)).toBeNull();
+    expect(findRow(Float32Array.from({ length: W * H }, rnd), W, H)).toBeNull();
+    expect(findRow(ceiling((x) => (x - 160) / 45, 0.3, 0.4), W, H)).toBeNull();
+    const odd = [20, 38, 120, 131, 250]; // sticks lying anywhere
+    expect(findRow(Float32Array.from({ length: W * H }, (_, i) => (odd.some((o) => Math.abs((i % W) - o) < 4) ? 0.95 : 0)), W, H)).toBeNull();
   });
   it("keeps a gap read from a photo less certain than a tape", () => {
     const plan = square([rect(8, 12)]), tape = work(plan, measured), photo = work(plan, { ...measured, photo: "hand" });
