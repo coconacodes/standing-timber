@@ -4,7 +4,7 @@ import { city, reaches, rows, useFixture } from "./helpers";
 
 test("first paint has no layout shift", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   const shift = await page.evaluate(() => new Promise<number>((done) => {
     let total = 0;
     new PerformanceObserver((seen) => {
@@ -22,7 +22,7 @@ test("the list skeleton is the same height as the real rows", async ({ page }) =
   let answer = () => {};
   const held = new Promise<void>((go) => { answer = go; });
   await page.route("https://data.cityofnewyork.us/**", async (route) => { await held; await route.fallback(); });
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await expect(page.locator(".skeleton-row")).toHaveCount(17);
   await expect(page.locator("#waiting")).toBeVisible();
   await expect(page.locator("#sheet")).toBeHidden();
@@ -36,7 +36,7 @@ test("the list skeleton is the same height as the real rows", async ({ page }) =
 
 test("the frame at 5.5 seconds has at least 10 trees", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   await reaches(page, 5.5);
   expect(await page.evaluate(() => window.__st!.visibleTrees)).toBeGreaterThanOrEqual(10);
@@ -44,7 +44,7 @@ test("the frame at 5.5 seconds has at least 10 trees", async ({ page }) => {
 
 test("the number counts up and lands on 59", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   const seen = await page.evaluate(() => new Promise<string[]>((done) => {
     const values: string[] = [], el = document.querySelector(".call-sheet .big-number")!;
@@ -62,7 +62,7 @@ test("the number counts up and lands on 59", async ({ page }) => {
 
 test("every stop on the Tab key has a visible focus ring", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   await page.evaluate(() => (document.activeElement as HTMLElement).blur());
   const stops = new Set<string>();
@@ -83,7 +83,7 @@ test("every stop on the Tab key has a visible focus ring", async ({ page }) => {
 test("reduced motion shows the trees, not the animation", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   await page.waitForTimeout(200);
   expect(await page.evaluate(() => window.__st?.t)).toBe(7);
@@ -96,7 +96,7 @@ test("an empty week shows the past 30 days, not a blank", async ({ page }) => {
   // The newest filing is a 1955 house, and nothing else that week holds old wood.
   await useFixture(page, city.filings.filter((f) =>
     f.job_filing_number === "S01503552-I1" || f.filing_date < "2026-12-11"));
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().waitFor();
   await expect(page.locator("#list-title")).toHaveText("No old-wood filings this week");
   await expect(page.locator(".empty-notice")).toContainText("past 30 days");
@@ -107,7 +107,7 @@ test("with the city down, the banner and the saved copy show, and a retry brings
   await useFixture(page);
   let down = true;
   await page.route("https://data.cityofnewyork.us/**", (route) => (down ? route.abort() : route.fallback()));
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await expect(page.locator(".banner")).toContainText(/Saved copy from \d+ \w+\. The city's site is not answering\./, { timeout: 15_000 });
   expect(await rows(page).count()).toBeGreaterThan(0);
   await expect(page.locator("#pill")).toBeHidden(); // never LIVE on saved data
@@ -124,7 +124,7 @@ test("with the city and the saved copy both gone, the page says so", async ({ pa
   await useFixture(page);
   await page.route("https://data.cityofnewyork.us/**", (route) => route.abort());
   await page.route("**/saved-copy*", (route) => route.abort());
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await expect(page.locator("#list .notice")).toContainText("the saved copy could not load", { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Retry" })).toBeVisible();
 });
@@ -132,7 +132,7 @@ test("with the city and the saved copy both gone, the page says so", async ({ pa
 test("the copy toast says Copied and does not stack", async ({ page, context }) => {
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   const copy = page.getByRole("button", { name: "Copy message" });
   await copy.click();
@@ -144,7 +144,7 @@ test("the copy toast says Copied and does not stack", async ({ page, context }) 
 
 test("Save this view downloads a 1440 by 900 picture", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   await reaches(page, 7);
   const saved = page.waitForEvent("download");
@@ -159,7 +159,7 @@ test("Save this view downloads a 1440 by 900 picture", async ({ page }) => {
 // SCREENS=1 refreshes the pictures in docs/screens that the README shows, from the live city data.
 test("the drawing at its main moments", async ({ page }) => {
   if (!process.env.SCREENS) await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().waitFor();
   const known = rows(page).filter({ hasText: "1361 1 Avenue" });
   await (await known.count() ? known : rows(page).first()).click();

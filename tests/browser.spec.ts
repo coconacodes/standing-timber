@@ -7,7 +7,7 @@ test("the first row shows its trees within 10 seconds, with no errors and no oth
   page.on("pageerror", (e) => errors.push(String(e)));
   page.on("request", (r) => urls.push(r.url()));
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   await reaches(page, 7, 10_000);
   await expect(page.locator("#counter")).toHaveText("about 59 trees");
@@ -27,7 +27,7 @@ test("the first row shows its trees within 10 seconds, with no errors and no oth
 test("a misspelled address opens nothing and offers suggestions", async ({ page }) => {
   await useFixture(page);
   await useAddress(page, { housenumber: "1361", street: "Frist Avnue" }, ["1361", "ZEREGA AVENUE", "Bronx", -73.84, 40.84]);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().waitFor();
   await search(page, "1361 Frist Avnue");
   await expect(page.locator("#answer")).toContainText("We couldn't find that exact address. Did you mean one of these?");
@@ -38,7 +38,7 @@ test("a misspelled address opens nothing and offers suggestions", async ({ page 
 test("an address near an open building opens it", async ({ page }) => {
   await useFixture(page);
   await useAddress(page, { housenumber: "120", street: "East 30 St" }, ["120", "EAST 30 STREET", "Manhattan", -73.9822, 40.7442]);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await search(page, "120 East 30 St");
   await expect(page.locator("#answer")).toContainText(/The nearest likely old-wood building is 130 East 30 Street, \d+ metres away\./);
   await expect(page.locator("#sheet-title")).toHaveText("130 East 30 Street");
@@ -48,7 +48,7 @@ test("an address near an open building opens it", async ({ page }) => {
 test("an address far from any open building waits for a click", async ({ page }) => {
   await useFixture(page);
   await useAddress(page, { housenumber: "20", street: "West 34 St" }, ["20", "WEST 34 STREET", "Manhattan", -73.9857, 40.7484]);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await search(page, "20 West 34 St");
   await expect(page.locator("#answer")).toContainText("No likely old-wood building within 500 metres. The nearest is 130 East 30 Street, about 600 metres away.");
   await expect(page.locator("#sheet")).toBeHidden();
@@ -59,7 +59,7 @@ test("an address far from any open building waits for a click", async ({ page })
 test("an address the city does not know gets a plain answer and three buildings", async ({ page }) => {
   await useFixture(page);
   await useAddress(page, {});
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().waitFor();
   await search(page, "qqqq zzzz");
   await expect(page.locator("#answer .notice")).toContainText("We couldn't find that address in New York City.");
@@ -68,7 +68,7 @@ test("an address the city does not know gets a plain answer and three buildings"
 
 test("with the address service down, the page searches its own buildings", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await search(page, "1350 First Ave");
   await expect(page.locator("#answer")).toContainText(
     "Address search is not answering, so this only searches the buildings on this page.", { timeout: 15_000 });
@@ -78,7 +78,7 @@ test("with the address service down, the page searches its own buildings", async
 test("a building with a permit is never called open", async ({ page }) => {
   await useFixture(page, city.filings.map((f) =>
     f.job_filing_number === "M01483495-I1" ? { ...f, first_permit_date: "2026-12-18T00:00:00.000" } : f));
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   const sheet = page.locator("#sheet-body");
   await expect(sheet).toContainText("The city issued a demolition permit on 18 December. This building may come down soon.");
@@ -88,7 +88,7 @@ test("a building with a permit is never called open", async ({ page }) => {
 
 test("the page works by keyboard alone", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().waitFor();
   await page.focus("#address");
   await page.keyboard.press("Tab"); // Find
@@ -106,7 +106,7 @@ test("the page works by keyboard alone", async ({ page }) => {
 
 test("the city view totals the open buildings and goes back to one", async ({ page }) => {
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().waitFor();
   await page.click("#mode-year");
   await expect(page.locator("#counter")).toHaveText("5 buildings, about 193 trees, no permit yet"); // rounded once, not 59 + 57 + 35 + 27 + 14
@@ -119,7 +119,7 @@ test.describe("on a phone", () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
   test("everything fits one screen, and the list opens from the bottom", async ({ page }) => {
     await useFixture(page);
-    await page.goto("/");
+    await page.goto("/new-york.html");
     await rows(page).first().waitFor();
     const before = await page.locator("#view canvas").boundingBox();
     await page.click("#menu");
@@ -140,7 +140,7 @@ test.describe("on a phone", () => {
 test("without WebGL the numbers still show", async ({ page }) => {
   await page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
   await useFixture(page);
-  await page.goto("/");
+  await page.goto("/new-york.html");
   await rows(page).first().click();
   await expect(page.locator("#no-3d")).toBeVisible();
   await expect(page.locator("#big-number")).toHaveText("59");

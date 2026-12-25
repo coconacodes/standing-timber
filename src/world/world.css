@@ -1,0 +1,185 @@
+@import "../style.css";
+
+/* The worldwide page: the same fence and paper as New York, with a survey on the notice. */
+.world .panel { overflow: hidden auto; }
+.world .find input { width: 100%; }
+.world .find { padding-top: 0; }
+.world .field .button { padding: 9px 16px; }
+.ways { display: flex; gap: 8px; margin-top: 8px; }
+.ways .button { flex: 1; padding: 9px 8px; }
+.size > * + * { margin-top: 8px; }
+.size label { display: block; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.choice small { display: block; font-weight: 400; color: var(--stencil-soft); }
+.world .title h2 { margin-top: 0; }
+.world .title { padding-bottom: 8px; }
+.world #list-note { min-height: 20px; }
+.world .browse { min-height: 260px; }
+.world footer { padding-top: 12px; border-top: 1px solid var(--fence-deep); }
+.world footer p + p { margin-top: 4px; }
+
+.world .call-sheet { width: 344px; }
+@media (min-width: 900px) { .world .player { width: min(320px, calc(100% - 408px)); } }
+.world .big-number { font-size: 40px; white-space: nowrap; }
+.sheet-body h3 { padding-top: 16px; border-top: 1px solid var(--paper-edge); font-size: 17px; line-height: 24px; font-weight: 600; }
+.sheet-body h3 + * { margin-top: 4px; }
+.group > * + * { margin-top: 12px; }
+.sheet-body .hint { font-size: 14px; color: var(--ink-soft); }
+.world .sheet-body > .pill { border-color: var(--muted); color: var(--ink-soft); }
+.snap { display: flex; gap: 8px; justify-content: center; align-items: center; min-height: 44px; }
+.icon { width: 20px; height: 20px; }
+.pick { display: flex; gap: 8px; }
+.pick .button { flex: 1; }
+.warn { padding-left: 12px; border-left: 3px solid var(--alert); font-size: 14px; }
+
+.band { position: relative; height: 10px; background: var(--paper-edge); }
+.band i { position: absolute; top: 0; bottom: 0; min-width: 4px; background: var(--heartwood); transition: left 240ms var(--slide), width 240ms var(--slide); }
+.sheet-body .band-note { margin-top: 4px; font-size: 13px; color: var(--ink-soft); }
+
+.plan { display: block; width: 100%; height: 190px; background: var(--sky); }
+.plan path { fill: #C6CEC8; stroke: var(--paper); stroke-width: 0.6; cursor: pointer; }
+.plan path:hover { fill: #A9B6AE; }
+.plan path[aria-pressed="true"] { fill: var(--heartwood); }
+.plan path:focus-visible { outline: none; stroke: var(--ink); stroke-width: 1.4; }
+
+.tape { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+.tape.two { grid-template-columns: 1fr 1fr; }
+.tape label, .need label { font-size: 13px; }
+.tape input, .need input { width: 100%; height: 40px; margin-top: 4px; padding: 0 10px; border: 1px solid var(--muted); background: var(--paper); }
+.tape input[aria-invalid="true"], .need input[aria-invalid="true"] { border: 2px solid var(--alert); }
+.sketch { display: block; width: 100%; height: 84px; }
+.need { display: flex; align-items: end; gap: 12px; }
+.need > div { flex: 0 0 116px; }
+.need p { font-weight: 600; color: var(--heartwood); }
+.lengths { width: 100%; min-width: 0; font-size: 14px; }
+.lengths th, .lengths td { padding: 6px 8px 6px 0; }
+.lengths td:last-child, .lengths th:last-child { text-align: right; padding-right: 0; }
+.takers { list-style: none; }
+.takers li { padding: 8px 0; border-bottom: 1px solid var(--paper-edge); font-size: 14px; }
+.takers b { display: block; font-weight: 600; }
+.takers a, .sheet-body .hint a { color: inherit; }
+.turn { padding: 0; border: 0; background: none; font-size: 14px; font-weight: 600; text-decoration: underline; }
+.wide-button { width: 100%; }
+
+/* The photo reader */
+@media (min-width: 900px) {
+  #photo[data-step="done"], #photo[data-step="busy"] { width: min(1040px, calc(100vw - 48px)); }
+  #photo[data-step="busy"] .photo-stage img, #photo[data-step="done"] .photo-stage img { max-height: min(72dvh, 680px); }
+  #photo[open][data-step="done"] { display: grid; grid-template-columns: auto minmax(320px, 1fr); column-gap: 32px; }
+  #photo[data-step="done"] .photo-head { grid-column: 1 / -1; }
+  #photo[data-step="done"] .photo-done { align-self: center; }
+  #photo[data-step="done"] .photo-stage { margin-inline: 0; }
+}
+#photo { width: min(720px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 20px 24px; }
+#photo > * + * { margin-top: 16px; }
+.photo-head { display: flex; gap: 16px; justify-content: space-between; align-items: center; }
+.photo-head h2 { font: 400 24px/1.2 "Saira Stencil One", sans-serif; }
+#photo ol { padding-left: 20px; }
+#photo li + li { margin-top: 4px; }
+#photo .hint { font-size: 14px; color: var(--ink-soft); }
+#photo .hint a { color: inherit; }
+.photo-start > * + *, .photo-done > * + * { margin-top: 12px; }
+.warn-text:empty { display: none; }
+.warn-text { color: var(--alert); font-weight: 600; }
+#photo[data-step="start"] :is(.photo-busy, .photo-done, .photo-stage), #photo[data-step="busy"] :is(.photo-start, .photo-done), #photo[data-step="done"] :is(.photo-start, .photo-busy) { display: none; }
+.photo-stage { position: relative; width: fit-content; max-width: 100%; margin-inline: auto; background: var(--ink); }
+.photo-stage img { display: block; max-width: 100%; max-height: 46dvh; }
+#photo[data-step="busy"] .photo-stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(transparent, rgb(120 235 160 / 0.45) 48%, #B8FFD0 50%, transparent 51%) 0 0 / 100% 200%; animation: scan 2.2s linear infinite; }
+@keyframes scan { from { background-position: 0 100%; } to { background-position: 0 -100%; } }
+.photo-marks { position: absolute; inset: 0; overflow: visible; width: 100%; height: 100%; touch-action: none; }
+.joist-mark { fill: rgb(90 230 140 / 0.28); stroke: #7DF5A6; stroke-width: 2; vector-effect: non-scaling-stroke; animation: fade 260ms ease both; }
+.known { stroke: #fff; stroke-width: 2; vector-effect: non-scaling-stroke; }
+.known.under { stroke: var(--ink); stroke-width: 5; }
+.known-end { cursor: grab; }
+.known-end .ring { fill: none; stroke: #fff; stroke-width: 3; vector-effect: non-scaling-stroke; }
+.known-end .ring.under { stroke: var(--ink); stroke-width: 7; }
+.known-end:focus-visible { outline: none; }
+.known-end:focus-visible .ring:not(.under) { stroke: #FFD36B; }
+.close-up { position: absolute; top: 8px; right: 8px; width: 136px; height: 136px; border: 2px solid var(--paper); border-radius: 50%; box-shadow: 0 2px 12px rgb(0 0 0 / 0.4); pointer-events: none; }
+.close-up.left { right: auto; left: 8px; }
+.close-up::after { content: ""; position: absolute; inset: 0; background: linear-gradient(#fff, #fff) 50% / 1px 28px no-repeat, linear-gradient(#fff, #fff) 50% / 28px 1px no-repeat; }
+#photo progress { width: 100%; height: 8px; margin-top: 8px; accent-color: var(--fence); }
+.photo-saved { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; align-items: center; padding: 10px 12px; background: var(--sky, #E3EAE7); }
+.photo-saved[hidden] { display: none; }
+.photo-saved .button { grid-column: 2; grid-row: 1 / 3; padding-inline: 14px; }
+.photo-row { display: flex; gap: 12px; justify-content: space-between; align-items: baseline; }
+#photo-wood { font-weight: 600; }
+.photo-known { display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.photo-known label { white-space: nowrap; }
+.photo-known input { width: 88px; height: 40px; padding: 0 10px; border: 1px solid var(--muted); background: var(--paper); }
+.photo-out { margin-top: 8px; font-size: 18px; font-weight: 600; color: var(--heartwood); }
+#photo[data-step="done"] .photo-credit, #photo[data-step="busy"] .photo-credit { display: none; }
+
+/* The poster */
+#poster { width: min(640px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; }
+.poster-tools { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; padding: 16px 24px; border-bottom: 1px solid var(--paper-edge); }
+.poster-tools label { grid-column: 1 / -1; font-size: 14px; }
+.poster-tools input { min-width: 0; height: 40px; padding: 0 12px; border: 1px solid var(--muted); background: var(--paper); }
+.sheet-a4 { padding: 24px; overflow-wrap: anywhere; }
+.poster-brand { font: 400 18px/1 "Saira Stencil One", sans-serif; color: var(--fence); }
+#poster-title { margin-top: 12px; font: 400 clamp(32px, 9vw, 58px)/1 "Saira Stencil One", sans-serif; color: var(--fence); }
+#poster-where { margin-top: 12px; font-size: 22px; line-height: 1.3; font-weight: 600; }
+#poster-picture { display: block; width: 100%; margin-top: 16px; }
+.poster-row { display: flex; gap: 24px; justify-content: space-between; margin-top: 16px; }
+.poster-row > div > * + * { margin-top: 8px; }
+.poster-row figure { flex: 0 0 170px; margin: 0; font-size: 13px; text-align: center; }
+#poster-code { display: block; width: 170px; height: 170px; background: #fff; }
+#poster-wood { font-size: 24px; line-height: 1.25; font-weight: 700; color: var(--heartwood); }
+#poster-reach { font-size: 20px; font-weight: 700; }
+.poster-small { margin-top: 16px; font-size: 13px; color: var(--ink-soft); }
+@media print {
+  @page { size: A4; margin: 14mm; }
+  body, body.world { display: block; height: auto; overflow: visible; background: #fff; }
+  body > :not(#poster), .poster-tools { display: none !important; }
+  #poster::backdrop { display: none; }
+  #poster { position: static; margin: 0; display: block; width: auto; max-width: none; max-height: none; background: #fff; }
+  .sheet-a4 { padding: 0; }
+  #poster-title { font-size: 64px; }
+  .poster-row figure, #poster-code { flex-basis: 50mm; width: 50mm; }
+  #poster-code { height: 50mm; }
+  * { print-color-adjust: exact; }
+}
+
+@media (min-width: 600px) and (max-width: 899px) {
+  .world .call-sheet { animation-name: fade; }
+  body.world { grid-template: "panel view" minmax(0, 1fr) "panel sheet" minmax(0, 1.2fr) / 300px minmax(0, 1fr); background: var(--sky); }
+  .world .panel { display: flex; }
+  .world :is(header, .find, .title, .browse) { background: none; }
+  .world header { padding: 24px 24px 16px; }
+  .world header p { display: block; }
+  .world .find { padding: 0 24px 16px; }
+  .world .find label { position: static; clip-path: none; }
+  .world .title { display: block; }
+  .world .list { display: block; overflow: hidden auto; mask-image: none; }
+  .world .list li { border: 0; }
+  .world .row { height: auto; }
+  .world footer { display: block; }
+  .world .call-sheet { grid-area: sheet; place-self: stretch; width: auto; max-height: none; margin: 0; transform: none; }
+  .world .call-sheet::before { display: none; }
+  .world .player { width: min(320px, calc(100% - 32px)); }
+}
+
+/* Phone: one page that scrolls, with the drawing held at the top while you measure */
+@media (max-width: 599px) {
+  body.world { display: flex; height: auto; min-height: 100dvh; overflow: visible; }
+  .world .panel { display: contents; }
+  .world header { height: auto; padding: 16px 16px 12px; }
+  .world header p { display: block; }
+  .world .find { padding: 0 16px 16px; order: 2; }
+  .world .find label { position: static; clip-path: none; }
+  .world #answer { max-height: none; }
+  .world .view { order: 3; position: sticky; top: 0; z-index: 2; height: 38dvh; }
+  .world .call-sheet { order: 4; width: auto; height: auto; }
+  .world .sheet-body { overflow: visible; }
+  .world .toast { position: fixed; z-index: 4; }
+  .world .browse, body:has(.call-sheet:not([hidden])) .panel .title { display: block; }
+  .world .browse { order: 5; padding-top: 16px; }
+  .world .list { overflow: visible; mask-image: none; }
+  .world .panel footer { display: block; padding: 12px 16px; }
+  .poster-row { flex-direction: column; }
+  #photo { padding: 16px; }
+  #photo > * + * { margin-top: 12px; }
+  .photo-head h2 { font-size: 20px; }
+  .photo-stage img { max-height: 36dvh; }
+  .photo-done > * + * { margin-top: 8px; }
+}

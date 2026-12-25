@@ -2,7 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { layOut } from "../model/beams";
 import type { Building } from "../model/wood";
-import { buildStage, DURATION, type Stage } from "./building";
+import { buildStage, DURATION, STOREY, type Stage } from "./building";
 import { buildCity, type City } from "./city";
 
 const FOV = 35, DRIFT = 0.045; // degrees, radians a second
@@ -19,6 +19,8 @@ const pose = (t: number) => ({
 export type Clear = { top: number; right: number; bottom: number }; // pixels kept free of the drawing
 export type Viewer = {
   open(b: Building, t: number): void; // build it and show the moment t
+  // The same for any building: its size in feet (bare: without the street), and a function that builds its stage.
+  openStage(id: string, size: { width: number; depth: number; height: number; bare?: boolean }, make: () => Stage, t: number): void;
   play(): void; // from 0 to the trees
   show(t: number): void; // stop, and show the moment t
   openCity(buildings: Building[]): void;
@@ -194,10 +196,13 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
 
   return {
     open(b, at) {
+      const f = layOut(b.area, b.front, b.floors);
+      this.openStage(`${b.id} ${b.area}`, { width: f.width, depth: f.depth, height: f.floors * STOREY }, () => buildStage(b), at);
+    },
+    openStage(id, size, make, at) {
       leaveCity();
       if (stage) street.remove(stage.group);
-      const id = `${b.id} ${b.area}`;
-      stage = kept.get(id) ?? buildStage(b);
+      stage = kept.get(id) ?? make();
       kept.delete(id);
       kept.set(id, stage);
       for (const [old, unused] of kept) {
@@ -208,9 +213,10 @@ export function createViewer(host: HTMLElement, on: Events): Viewer | null {
       radius = stage.radius;
       street.add(stage.group);
 
-      const f = layOut(b.area, b.front, b.floors), front = f.depth / 2 + 0.7;
-      solid = Math.hypot(f.width, f.depth, f.floors * 10.5) / 2 + 30;
+      const front = size.depth / 2 + 0.7;
+      solid = Math.hypot(size.width, size.depth, size.height) / 2 + 30;
       lay(stage.side, front);
+      pavement.visible = road.visible = street.getObjectByName("figure")!.visible = !size.bare;
 
       const s = sun.shadow.camera;
       s.left = s.bottom = -radius * 1.1;
